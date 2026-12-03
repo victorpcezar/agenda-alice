@@ -37,6 +37,8 @@ interface AgendaContexto {
   /** Cancela este agendamento e, se for de uma série, os próximos ainda pendentes. */
   cancelarAPartirDe: (id: string) => void;
   removerAgendamento: (id: string) => void;
+  /** Exclui de uma vez todos os agendamentos com status "cancelado". */
+  removerCancelados: () => Resultado;
 }
 
 const AgendaCtx = createContext<AgendaContexto | null>(null);
@@ -179,6 +181,20 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
     setAgendamentos((prev) => prev.filter((a) => a.id !== id));
   };
 
+  const removerCancelados = (): Resultado => {
+    const total = agendamentos.filter((a) => a.status === "cancelado").length;
+    if (total === 0) return falha("Não há agendamentos cancelados para excluir.");
+
+    setAgendamentos((prev) => prev.filter((a) => a.status !== "cancelado"));
+    return {
+      ok: true,
+      mensagem:
+        total === 1
+          ? "1 agendamento cancelado foi excluído."
+          : `${total} agendamentos cancelados foram excluídos.`,
+    };
+  };
+
   return (
     <AgendaCtx.Provider
       value={{
@@ -194,6 +210,7 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
         atualizarStatus,
         cancelarAPartirDe,
         removerAgendamento,
+        removerCancelados,
       }}
     >
       {children}

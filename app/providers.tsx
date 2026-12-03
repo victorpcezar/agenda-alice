@@ -6,7 +6,7 @@ import StyledComponentsRegistry from "@/lib/registry";
 import { AgendaProvider } from "@/context/AgendaProvider";
 import { GlobalStyle } from "@/styles/GlobalStyle";
 import { tema } from "@/styles/theme";
-import Cabecalho from "@/components/Cabecalho";
+import Cabecalho from "@/components/cabecalho/Cabecalho";
 
 export default function Providers({ children }: { children: ReactNode }) {
   return (

@@ -17,5 +17,15 @@
     "paths": { "@/*": ["./*"] }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    "AgendaProvider.tsx",
+    "agendamento.ts",
+    "app.ts",
+    "format.ts",
+    "guards.ts",
+    "page.tsx",
+    "recorrencia.ts",
+    "ui.tsx"
+  ]
 }

@@ -34,7 +34,7 @@ interface ConfigApp {
  * Exemplo para clínica: cliente -> { singular: "Paciente", plural: "Pacientes", ... }
  */
 export const config: ConfigApp = {
-  nomeNegocio: "Minha Agenda",
+  nomeNegocio: "NailsJacone",
   descricao: "Agendamentos, clientes e serviços.",
   prefixoStorage: "agenda",
   permitirSobreposicao: false,

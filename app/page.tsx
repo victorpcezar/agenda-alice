@@ -1,19 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { config } from "@/config/app";
 import { useAgenda } from "@/context/AgendaProvider";
 import {
   ehHoje, formatarDataHora, formatarMoeda, mascararData, mascararHora, paraDataHoraISO,
 } from "@/lib/format";
+import { ordenarPorNome } from "@/lib/ordenacao";
 import {
   ehFrequencia, OCORRENCIAS_PADRAO, OPCOES_FREQUENCIA, OPCOES_OCORRENCIAS, ROTULOS_FREQUENCIA,
 } from "@/lib/recorrencia";
 import type { Frequencia, StatusAgendamento } from "@/types/agendamento";
 import {
-  Aba, Acoes, Botao, Campo, CampoCheck, Descricao, Destaque, Filtros, Formulario, Info, ItemLista,
-  Input, Lista, Mensagem, Pagina, Painel, Select, Selo, Suave, Titulo, TituloPainel, Vazio,
+  Aba, Acoes, BarraLista, Botao, Campo, CampoCheck, Confirmacao, Destaque, Filtros, Formulario, Info,
+  ItemLista, Input, Lista, Mensagem, MensagemLista, Pagina, Painel, ResumoHoje, Select, Selo, Suave, TextoConfirmacao,
+  Titulo, TituloPainel, Vazio,
 } from "@/styles/ui";
 
 type Filtro = "todos" | StatusAgendamento;
@@ -30,7 +32,7 @@ const FILTROS: ReadonlyArray<{ valor: Filtro; rotulo: string }> = [
 export default function AgendaPage() {
   const {
     hidratado, clientes, servicos, agendamentos,
-    agendar, atualizarStatus, cancelarAPartirDe, removerAgendamento,
+    agendar, atualizarStatus, cancelarAPartirDe, removerAgendamento, removerCancelados,
   } = useAgenda();
 
   const [clienteId, setClienteId] = useState("");
@@ -43,7 +45,11 @@ export default function AgendaPage() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("pendente");
   const [erro, setErro] = useState<string | null>(null);
+  const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
+  const [retornoLista, setRetornoLista] = useState<{ tipo: "erro" | "info"; texto: string } | null>(null);
 
+  // Cópia ordenada A → Z para o <select>; o estado original não é alterado.
+  const clientesOrdenados = useMemo(() => ordenarPorNome(clientes), [clientes]);
   const clientePorId = useMemo(() => new Map(clientes.map((c) => [c.id, c])), [clientes]);
   const servicoPorId = useMemo(() => new Map(servicos.map((s) => [s.id, s])), [servicos]);
 
@@ -57,6 +63,16 @@ export default function AgendaPage() {
     }
     return { pendentes, recebido };
   }, [agendamentos, servicoPorId]);
+
+  const totalCancelados = useMemo(
+    () => agendamentos.filter((a) => a.status === "cancelado").length,
+    [agendamentos],
+  );
+
+  // Se os cancelados acabarem (ex.: exclusão individual), fecha o pedido de confirmação.
+  useEffect(() => {
+    if (totalCancelados === 0) setConfirmandoExclusao(false);
+  }, [totalCancelados]);
 
   const visiveis = useMemo(
     () =>
@@ -93,16 +109,31 @@ export default function AgendaPage() {
     setFiltro("pendente");
   };
 
+  const mudarFiltro = (novo: Filtro): void => {
+    setFiltro(novo);
+    setRetornoLista(null);
+  };
+
+  const excluirCancelados = (): void => {
+    const resultado = removerCancelados();
+    setConfirmandoExclusao(false);
+    setRetornoLista(
+      resultado.ok
+        ? { tipo: "info", texto: resultado.mensagem ?? "Agendamentos cancelados excluídos." }
+        : { tipo: "erro", texto: resultado.erro },
+    );
+  };
+
   const semCadastro = hidratado && (clientes.length === 0 || servicos.length === 0);
 
   return (
     <Pagina>
       <Titulo>{rotulos.agenda}</Titulo>
-      <Descricao>
+      <ResumoHoje>
         {hidratado
           ? `Hoje: ${resumoHoje.pendentes} pendente${resumoHoje.pendentes === 1 ? "" : "s"} e ${formatarMoeda(resumoHoje.recebido)} recebidos.`
           : "Carregando..."}
-      </Descricao>
+      </ResumoHoje>
 
       <Painel>
         <TituloPainel>Novo agendamento</TituloPainel>
@@ -118,7 +149,7 @@ export default function AgendaPage() {
               {rotulos.cliente.singular}
               <Select value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
                 <option value="">Selecione</option>
-                {clientes.map((c) => (
+                {clientesOrdenados.map((c) => (
                   <option key={c.id} value={c.id}>{c.nome}</option>
                 ))}
               </Select>
@@ -188,13 +219,45 @@ export default function AgendaPage() {
         {aviso && <Mensagem $tipo="info" role="status">{aviso}</Mensagem>}
       </Painel>
 
-      <Filtros role="group" aria-label="Filtrar por status">
-        {FILTROS.map(({ valor, rotulo }) => (
-          <Aba key={valor} $ativa={filtro === valor} aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}>
-            {rotulo}
-          </Aba>
-        ))}
-      </Filtros>
+      <BarraLista>
+        <Filtros role="group" aria-label="Filtrar por status">
+          {FILTROS.map(({ valor, rotulo }) => (
+            <Aba key={valor} $ativa={filtro === valor} aria-pressed={filtro === valor} onClick={() => mudarFiltro(valor)}>
+              {rotulo}
+            </Aba>
+          ))}
+        </Filtros>
+        {hidratado && totalCancelados > 0 && !confirmandoExclusao && (
+          <Botao $variante="perigo" $pequeno onClick={() => setConfirmandoExclusao(true)}>
+            Excluir cancelados ({totalCancelados})
+          </Botao>
+        )}
+      </BarraLista>
+
+      {confirmandoExclusao && totalCancelados > 0 && (
+        <Confirmacao role="alertdialog" aria-labelledby="texto-confirmacao">
+          <TextoConfirmacao id="texto-confirmacao">
+            {totalCancelados === 1
+              ? "Excluir 1 agendamento cancelado?"
+              : `Excluir ${totalCancelados} agendamentos cancelados?`}{" "}
+            Esta ação não pode ser desfeita.
+          </TextoConfirmacao>
+          <Acoes>
+            <Botao $variante="neutro" $pequeno autoFocus onClick={() => setConfirmandoExclusao(false)}>
+              Voltar
+            </Botao>
+            <Botao $variante="perigoForte" $pequeno onClick={excluirCancelados}>
+              Sim, excluir
+            </Botao>
+          </Acoes>
+        </Confirmacao>
+      )}
+
+      {retornoLista && (
+        <MensagemLista $tipo={retornoLista.tipo} role={retornoLista.tipo === "erro" ? "alert" : "status"}>
+          {retornoLista.texto}
+        </MensagemLista>
+      )}
 
       {!hidratado ? null : visiveis.length === 0 ? (
         <Vazio>Nenhum agendamento nesta lista.</Vazio>

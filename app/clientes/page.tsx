@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { config } from "@/config/app";
 import { useAgenda } from "@/context/AgendaProvider";
 import { contarDigitos, formatarTelefone } from "@/lib/format";
+import { ordenarPorNome } from "@/lib/ordenacao";
 import {
   Acoes, Botao, Campo, Descricao, Destaque, Formulario, Info, Input, ItemLista,
   Lista, Mensagem, Pagina, Painel, Suave, Titulo, TituloPainel, Vazio,
@@ -16,6 +17,9 @@ export default function ClientesPage() {
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
   const [erro, setErro] = useState<string | null>(null);
+
+  // Cópia ordenada A → Z; o estado original (ordem de cadastro) não é alterado.
+  const clientesOrdenados = useMemo(() => ordenarPorNome(clientes), [clientes]);
 
   const salvar = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
@@ -63,7 +67,7 @@ export default function ClientesPage() {
         <Vazio>Lista vazia. Use o formulário acima para começar.</Vazio>
       ) : (
         <Lista>
-          {clientes.map((c) => (
+          {clientesOrdenados.map((c) => (
             <ItemLista key={c.id}>
               <Info>
                 <Destaque>{c.nome}</Destaque>
