@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { config } from "@/config/app";
@@ -11,10 +12,11 @@ import { ordenarPorNome } from "@/lib/ordenacao";
 import {
   ehFrequencia, OCORRENCIAS_PADRAO, OPCOES_FREQUENCIA, OPCOES_OCORRENCIAS, ROTULOS_FREQUENCIA,
 } from "@/lib/recorrencia";
+import { ANIMACAO_BLOCO, ANIMACAO_ITEM, ANIMACAO_VAZIO } from "@/styles/movimento";
 import type { Frequencia, StatusAgendamento } from "@/types/agendamento";
 import {
   Aba, Acoes, BarraLista, Botao, Campo, CampoCheck, Confirmacao, Destaque, Filtros, Formulario, Info,
-  ItemLista, Input, Lista, Mensagem, MensagemLista, Pagina, Painel, ResumoHoje, Select, Selo, Suave, TextoConfirmacao,
+  ItemLista, Input, Lista, Mensagem, Pagina, Painel, ResumoHoje, Select, Selo, Suave, TextoConfirmacao,
   Titulo, TituloPainel, Vazio,
 } from "@/styles/ui";
 
@@ -42,11 +44,9 @@ export default function AgendaPage() {
   const [recorrente, setRecorrente] = useState(false);
   const [frequencia, setFrequencia] = useState<Frequencia>("semanal");
   const [ocorrencias, setOcorrencias] = useState(String(OCORRENCIAS_PADRAO));
-  const [aviso, setAviso] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("pendente");
   const [erro, setErro] = useState<string | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
-  const [retornoLista, setRetornoLista] = useState<{ tipo: "erro" | "info"; texto: string } | null>(null);
 
   // Cópia ordenada A → Z para o <select>; o estado original não é alterado.
   const clientesOrdenados = useMemo(() => ordenarPorNome(clientes), [clientes]);
@@ -95,33 +95,20 @@ export default function AgendaPage() {
       { clienteId, servicoId, dataHora, ...(recorrente ? { recorrente: true, frequencia } : {}) },
       recorrente ? Number(ocorrencias) : 1,
     );
-    if (!resultado.ok) {
-      setAviso(null);
-      return setErro(resultado.erro);
-    }
+    if (!resultado.ok) return setErro(resultado.erro);
 
     setData("");
     setHora("");
     setRecorrente(false);
     setOcorrencias(String(OCORRENCIAS_PADRAO));
     setErro(null);
-    setAviso(resultado.mensagem ?? null);
     setFiltro("pendente");
   };
 
-  const mudarFiltro = (novo: Filtro): void => {
-    setFiltro(novo);
-    setRetornoLista(null);
-  };
-
+  // O retorno ao usuário (toast) é disparado pelo AgendaProvider.
   const excluirCancelados = (): void => {
-    const resultado = removerCancelados();
+    removerCancelados();
     setConfirmandoExclusao(false);
-    setRetornoLista(
-      resultado.ok
-        ? { tipo: "info", texto: resultado.mensagem ?? "Agendamentos cancelados excluídos." }
-        : { tipo: "erro", texto: resultado.erro },
-    );
   };
 
   const semCadastro = hidratado && (clientes.length === 0 || servicos.length === 0);
@@ -216,26 +203,34 @@ export default function AgendaPage() {
           </Formulario>
         )}
         {erro && <Mensagem $tipo="erro" role="alert">{erro}</Mensagem>}
-        {aviso && <Mensagem $tipo="info" role="status">{aviso}</Mensagem>}
       </Painel>
 
       <BarraLista>
         <Filtros role="group" aria-label="Filtrar por status">
           {FILTROS.map(({ valor, rotulo }) => (
-            <Aba key={valor} $ativa={filtro === valor} aria-pressed={filtro === valor} onClick={() => mudarFiltro(valor)}>
+            <Aba key={valor} ativa={filtro === valor} onClick={() => setFiltro(valor)}>
               {rotulo}
             </Aba>
           ))}
         </Filtros>
-        {hidratado && totalCancelados > 0 && !confirmandoExclusao && (
-          <Botao $variante="perigo" $pequeno onClick={() => setConfirmandoExclusao(true)}>
-            Excluir cancelados ({totalCancelados})
-          </Botao>
-        )}
+        <AnimatePresence initial={false}>
+          {hidratado && totalCancelados > 0 && !confirmandoExclusao && (
+            <Botao
+              key="excluir-cancelados"
+              $variante="perigo"
+              $pequeno
+              onClick={() => setConfirmandoExclusao(true)}
+              {...ANIMACAO_BLOCO}
+            >
+              Excluir cancelados ({totalCancelados})
+            </Botao>
+          )}
+        </AnimatePresence>
       </BarraLista>
 
-      {confirmandoExclusao && totalCancelados > 0 && (
-        <Confirmacao role="alertdialog" aria-labelledby="texto-confirmacao">
+      <AnimatePresence>
+        {confirmandoExclusao && totalCancelados > 0 && (
+        <Confirmacao key="confirmacao" role="alertdialog" aria-labelledby="texto-confirmacao" {...ANIMACAO_BLOCO}>
           <TextoConfirmacao id="texto-confirmacao">
             {totalCancelados === 1
               ? "Excluir 1 agendamento cancelado?"
@@ -251,23 +246,17 @@ export default function AgendaPage() {
             </Botao>
           </Acoes>
         </Confirmacao>
-      )}
+        )}
+      </AnimatePresence>
 
-      {retornoLista && (
-        <MensagemLista $tipo={retornoLista.tipo} role={retornoLista.tipo === "erro" ? "alert" : "status"}>
-          {retornoLista.texto}
-        </MensagemLista>
-      )}
-
-      {!hidratado ? null : visiveis.length === 0 ? (
-        <Vazio>Nenhum agendamento nesta lista.</Vazio>
-      ) : (
+      {hidratado && (
         <Lista>
+          <AnimatePresence initial={false} mode="popLayout">
           {visiveis.map((a) => {
             const cliente = clientePorId.get(a.clienteId);
             const servico = servicoPorId.get(a.servicoId);
             return (
-              <ItemLista key={a.id}>
+              <ItemLista key={a.id} {...ANIMACAO_ITEM}>
                 <Info>
                   <Destaque>{formatarDataHora(a.dataHora)}</Destaque>
                   <span>{cliente?.nome ?? "(removido)"} - {servico?.nome ?? "(removido)"}</span>
@@ -298,8 +287,15 @@ export default function AgendaPage() {
               </ItemLista>
             );
           })}
+          </AnimatePresence>
         </Lista>
       )}
+
+      <AnimatePresence>
+        {hidratado && visiveis.length === 0 && (
+          <Vazio key="vazio" {...ANIMACAO_VAZIO}>Nenhum agendamento nesta lista.</Vazio>
+        )}
+      </AnimatePresence>
     </Pagina>
   );
 }

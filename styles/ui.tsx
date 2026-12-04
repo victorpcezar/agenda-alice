@@ -1,10 +1,8 @@
-import styled, { css, keyframes } from "styled-components";
+import { m } from "framer-motion";
+import type { ReactNode } from "react";
+import styled, { css } from "styled-components";
+import { TRANSICAO } from "@/styles/movimento";
 import type { StatusAgendamento } from "@/types/agendamento";
-
-const entrar = keyframes`
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-`;
 
 const MOBILE = "@media (max-width: 767px)";
 const DESKTOP = "@media (min-width: 768px)";
@@ -12,10 +10,12 @@ const DESKTOP = "@media (min-width: 768px)";
 export const Pagina = styled.main`
   max-width: 960px;
   margin: 0 auto;
-  padding: 32px 24px 72px;
+  padding: 32px max(24px, env(safe-area-inset-right, 0px)) calc(72px + env(safe-area-inset-bottom, 0px))
+    max(24px, env(safe-area-inset-left, 0px));
 
   ${MOBILE} {
-    padding: 24px 16px 56px;
+    padding: 24px max(16px, env(safe-area-inset-right, 0px)) calc(56px + env(safe-area-inset-bottom, 0px))
+      max(16px, env(safe-area-inset-left, 0px));
   }
 `;
 
@@ -124,7 +124,10 @@ export const Select = styled.select`
 
 type Variante = "primario" | "perigo" | "perigoForte" | "neutro";
 
-export const Botao = styled.button<{ $variante?: Variante; $pequeno?: boolean }>`
+export const Botao = styled(m.button).attrs({ whileTap: { scale: 0.97 } })<{
+  $variante?: Variante;
+  $pequeno?: boolean;
+}>`
   min-height: ${({ $pequeno }) => ($pequeno ? "36px" : "44px")};
   padding: 0 ${({ $pequeno }) => ($pequeno ? "14px" : "22px")};
   font: inherit;
@@ -171,6 +174,11 @@ export const Botao = styled.button<{ $variante?: Variante; $pequeno?: boolean }>
   }}
 
   &:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Toque: alvo mínimo confortável (44px). */
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
 `;
 
 export const Mensagem = styled.p<{ $tipo: "erro" | "info" }>`
@@ -183,6 +191,7 @@ export const Mensagem = styled.p<{ $tipo: "erro" | "info" }>`
 `;
 
 export const Lista = styled.ul`
+  position: relative;
   display: grid;
   gap: 12px;
   margin: 0;
@@ -190,7 +199,7 @@ export const Lista = styled.ul`
   list-style: none;
 `;
 
-export const ItemLista = styled.li`
+export const ItemLista = styled(m.li)`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -200,13 +209,9 @@ export const ItemLista = styled.li`
   background: ${({ theme }) => theme.cores.superficie};
   border: 1px solid ${({ theme }) => theme.cores.linha};
   border-radius: ${({ theme }) => theme.raios.lg};
-  animation: ${entrar} ${({ theme }) => theme.movimento.entrada} both;
-  transition:
-    transform ${({ theme }) => theme.movimento.cartao},
-    border-color ${({ theme }) => theme.movimento.cartao};
+  transition: border-color ${({ theme }) => theme.movimento.cartao};
 
   &:hover {
-    transform: translateY(-1px);
     border-color: ${({ theme }) => theme.cores.destaque};
   }
 `;
@@ -234,24 +239,18 @@ export const Acoes = styled.div`
   gap: 8px;
 `;
 
-export const Vazio = styled.div`
+export const Vazio = styled(m.div)`
   padding: 28px 24px;
   text-align: center;
   color: ${({ theme }) => theme.cores.tintaSuave};
   background: ${({ theme }) => theme.cores.superficieSuave};
   border: 1.5px dashed ${({ theme }) => theme.cores.destaque};
   border-radius: ${({ theme }) => theme.raios.lg};
-  animation: ${entrar} ${({ theme }) => theme.movimento.entrada} both;
 
   a {
     font-weight: 600;
     color: ${({ theme }) => theme.cores.primariaHover};
   }
-`;
-
-/** Retorno de uma ação na lista, com espaço antes dos itens. */
-export const MensagemLista = styled(Mensagem)`
-  margin: 0 0 16px;
 `;
 
 /** Linha com os filtros à esquerda e ações da lista (ex.: excluir cancelados) à direita. */
@@ -270,7 +269,8 @@ export const Filtros = styled.div`
   gap: 8px;
 `;
 
-export const Aba = styled.button<{ $ativa: boolean }>`
+const BotaoAba = styled(m.button).attrs({ whileTap: { scale: 0.97 } })<{ $ativa: boolean }>`
+  position: relative;
   min-height: 36px;
   padding: 0 16px;
   font: inherit;
@@ -279,7 +279,7 @@ export const Aba = styled.button<{ $ativa: boolean }>`
   cursor: pointer;
   border-radius: ${({ theme }) => theme.raios.pilula};
   border: 1px solid ${({ $ativa, theme }) => ($ativa ? theme.cores.primaria : theme.cores.linha)};
-  background: ${({ $ativa, theme }) => ($ativa ? theme.cores.primaria : theme.cores.superficie)};
+  background: ${({ $ativa, theme }) => ($ativa ? "transparent" : theme.cores.superficie)};
   color: ${({ $ativa, theme }) => ($ativa ? "#fff" : theme.cores.tintaSuave)};
   transition:
     background-color ${({ theme }) => theme.movimento.estado},
@@ -287,13 +287,45 @@ export const Aba = styled.button<{ $ativa: boolean }>`
     color ${({ theme }) => theme.movimento.estado};
 
   &:hover {
-    background: ${({ $ativa, theme }) => ($ativa ? theme.cores.primariaHover : theme.cores.superficieSuave)};
-    border-color: ${({ $ativa, theme }) => ($ativa ? theme.cores.primariaHover : theme.cores.linha)};
+    background: ${({ $ativa, theme }) => ($ativa ? "transparent" : theme.cores.superficieSuave)};
+  }
+
+  @media (pointer: coarse) {
+    min-height: 44px;
   }
 `;
 
+/** Fundo do filtro ativo: desliza de uma aba para outra (layoutId compartilhado). */
+const FundoAba = styled(m.span)`
+  position: absolute;
+  inset: -1px;
+  z-index: 0;
+  border-radius: ${({ theme }) => theme.raios.pilula};
+  background: ${({ theme }) => theme.cores.primaria};
+`;
+
+const RotuloAba = styled.span`
+  position: relative;
+  z-index: 1;
+`;
+
+interface AbaProps {
+  ativa: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}
+
+export function Aba({ ativa, onClick, children }: AbaProps) {
+  return (
+    <BotaoAba type="button" $ativa={ativa} aria-pressed={ativa} onClick={onClick}>
+      {ativa && <FundoAba layoutId="filtro-ativo" transition={TRANSICAO.cartao} />}
+      <RotuloAba>{children}</RotuloAba>
+    </BotaoAba>
+  );
+}
+
 /** Pedido de confirmação antes de uma ação destrutiva em massa. */
-export const Confirmacao = styled.div`
+export const Confirmacao = styled(m.div)`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -304,7 +336,6 @@ export const Confirmacao = styled.div`
   background: ${({ theme }) => theme.cores.perigoFundo};
   border: 1px solid ${({ theme }) => theme.cores.destaque};
   border-radius: ${({ theme }) => theme.raios.lg};
-  animation: ${entrar} ${({ theme }) => theme.movimento.entrada} both;
 `;
 
 export const TextoConfirmacao = styled.p`

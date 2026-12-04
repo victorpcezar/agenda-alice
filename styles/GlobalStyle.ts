@@ -6,13 +6,20 @@ export const GlobalStyle = createGlobalStyle`
   html { -webkit-text-size-adjust: 100%; }
 
   body {
+    min-height: 100dvh;
     margin: 0;
     background: ${({ theme }) => theme.cores.fundo};
     color: ${({ theme }) => theme.cores.tinta};
     font-family: var(--fonte), "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-size: 1rem;
     line-height: 1.5;
+    /* Mobile: sem flash cinza ao tocar e sem "puxar para recarregar" acidental no app instalado. */
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
   }
+
+  /* Mobile: elimina o atraso de toque e o zoom por toque duplo nos controles. */
+  button, a, input, select, label { touch-action: manipulation; }
 
   ::selection {
     background: ${({ theme }) => theme.cores.primariaFundo};
@@ -24,12 +31,12 @@ export const GlobalStyle = createGlobalStyle`
     outline-offset: 2px;
   }
 
-  /* Remove só o movimento; transições de cor e opacidade continuam dando retorno visual. */
+  /*
+   * Movimento reduzido: o Framer Motion trata as animações via MotionConfig (reducedMotion="user").
+   * Aqui só encurtamos as transições de CSS, mantendo o retorno de cor.
+   * Não use "transform: none !important": quebraria o Framer Motion e o empilhamento dos toasts.
+   */
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation: none !important;
-      transform: none !important;
-      transition-property: color, background-color, border-color, box-shadow, opacity !important;
-    }
+    *, *::before, *::after { transition-duration: 0.01ms !important; }
   }
 `;

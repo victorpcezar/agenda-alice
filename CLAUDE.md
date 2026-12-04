@@ -12,6 +12,7 @@ divergência interna, pergunte antes de decidir.
 ## Stack e padrões técnicos
 
 - **Next.js 15** (App Router) + **React 19** + **TypeScript** com `"strict": true`.
+- **framer-motion v12**, **sonner** (toasts) e **Capacitor 8** (Android). Detalhes em "Movimento, toasts e Android".
 - **styled-components v6** para todo estilo. Sem CSS Modules, Tailwind ou CSS inline além do necessário.
   - Cores, raios e demais valores de design vivem no tema (`styles/theme.ts`) e são lidos via `theme`.
     Não escreva hex solto em componentes; se faltar token, crie-o no tema.
@@ -43,6 +44,22 @@ divergência interna, pergunte antes de decidir.
 - Dados persistem em `localStorage` com prefixo `config.prefixoStorage`; qualquer novo dado persistido precisa de
   type guard em `lib/guards.ts`.
 
+## Movimento, toasts e Android
+
+- **Movimento:** use `m.*` (nunca `motion.*`; o `LazyMotion` está em modo `strict`) e os tempos/curvas de
+  `styles/movimento.ts`, que espelham o DESIGN_SPEC (150/180/220ms). Componentes estilizados animados são
+  `styled(m.li)` etc. `MotionConfig reducedMotion="user"` já respeita "reduzir movimento".
+  Nunca use `transform: none !important` no CSS global: quebra o Framer Motion e os toasts.
+- **Toasts:** só `lib/notificacoes.ts` importa `toast` do sonner; as chamadas partem do `AgendaProvider`
+  (handlers de evento, nunca dentro de `setState` updater nem de `useEffect`). Páginas não disparam toast.
+  Erros de validação de formulário continuam inline, perto dos campos.
+- **Build estático:** `output: "export"` + `trailingSlash: true`. Não use recursos que exijam servidor
+  (route handlers dinâmicos, Server Actions, `cookies()`, `next/image` otimizado). `usePathname()` vem com
+  barra final (`/clientes/`): normalize antes de comparar.
+- **PWA/Android:** `app/manifest.ts`, `public/sw.js` (registro só em produção e fora do Capacitor),
+  `capacitor.config.ts` e `docs/ANDROID.md`. Use `env(safe-area-inset-*)` em elementos junto às bordas da tela
+  e alvos de toque de pelo menos 44px (`@media (pointer: coarse)`).
+
 ## Armadilhas conhecidas
 
 - Existem **cópias duplicadas na raiz** do repositório (`AgendaProvider.tsx`, `ui.tsx`, `format.ts`, `guards.ts`,
@@ -50,9 +67,10 @@ divergência interna, pergunte antes de decidir.
   na checagem de tipos. Edite sempre as versões dentro das pastas (`context/`, `styles/`, `lib/`, `types/`,
   `config/`, `app/`).
 - Fontes via `next/font/google` exigem acesso à internet durante o `build`.
+- O `tsconfig.json` exclui as cópias duplicadas da raiz; apague-as quando quiser e remova a exclusão.
 
 ## Validação antes de concluir qualquer tarefa
 
-1. `pnpm exec tsc --noEmit` — sem erros de tipo.
+1. `pnpm install` (se o `package.json` mudou) e `pnpm exec tsc --noEmit` — sem erros de tipo.
 2. `pnpm run build` — compila sem erros.
 3. Conferir manualmente as três telas (Agenda, Clientes, Serviços) em largura mobile (~375px) e desktop.

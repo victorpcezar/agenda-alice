@@ -24,6 +24,7 @@ export const tema = {
   raios: { sm: "4px", md: "10px", lg: "16px", pilula: "9999px" },
   sombras: {
     cartao: "0 4px 20px -2px rgba(61, 44, 46, 0.05)",
+    flutuante: "0 8px 28px -6px rgba(61, 44, 46, 0.18)",
     foco: "0 0 0 3px rgba(184, 93, 111, 0.12)",
   },
   movimento: {

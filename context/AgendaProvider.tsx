@@ -6,6 +6,7 @@ import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { formatarDataCurta } from "@/lib/format";
 import { ehListaAgendamentos, ehListaClientes, ehListaServicos } from "@/lib/guards";
 import { gerarId } from "@/lib/id";
+import { notificar, type DetalhesAgendamento } from "@/lib/notificacoes";
 import { gerarDatas, LIMITE_OCORRENCIAS } from "@/lib/recorrencia";
 import type {
   Agendamento,
@@ -63,6 +64,13 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
     [],
     ehListaAgendamentos,
   );
+
+  // Dados legíveis de um agendamento para as notificações.
+  const detalhesDe = (a: Agendamento): DetalhesAgendamento => ({
+    cliente: clientes.find((c) => c.id === a.clienteId)?.nome ?? "(removido)",
+    servico: servicos.find((s) => s.id === a.servicoId)?.nome ?? "(removido)",
+    dataHora: a.dataHora,
+  });
 
   const adicionarServico = (dados: NovoServico): void => {
     setServicos((prev) => [...prev, { id: gerarId(), ...dados }]);
@@ -149,7 +157,12 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
     }
 
     setAgendamentos((prev) => [...prev, ...novos]);
-    if (!frequencia) return { ok: true };
+
+    if (!frequencia) {
+      notificar.agendamentoCriado(detalhesDe(novos[0]));
+      return { ok: true };
+    }
+    notificar.serieCriada(novos.length, puladas);
 
     const criados = `${novos.length} agendamentos criados.`;
     return {
@@ -162,7 +175,11 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
   };
 
   const atualizarStatus = (id: string, status: StatusAgendamento): void => {
+    const alvo = agendamentos.find((a) => a.id === id);
     setAgendamentos((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
+    if (status === "concluido" && alvo && alvo.status !== "concluido") {
+      notificar.agendamentoConcluido(detalhesDe(alvo));
+    }
   };
 
   const cancelarAPartirDe = (id: string): void => {
@@ -178,7 +195,9 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
   };
 
   const removerAgendamento = (id: string): void => {
+    const alvo = agendamentos.find((a) => a.id === id);
     setAgendamentos((prev) => prev.filter((a) => a.id !== id));
+    if (alvo) notificar.agendamentoExcluido(detalhesDe(alvo));
   };
 
   const removerCancelados = (): Resultado => {
@@ -186,6 +205,7 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
     if (total === 0) return falha("Não há agendamentos cancelados para excluir.");
 
     setAgendamentos((prev) => prev.filter((a) => a.status !== "cancelado"));
+    notificar.canceladosExcluidos(total);
     return {
       ok: true,
       mensagem:

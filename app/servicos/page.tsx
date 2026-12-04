@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence } from "framer-motion";
 import { useState, type FormEvent } from "react";
 import { config } from "@/config/app";
 import { useAgenda } from "@/context/AgendaProvider";
@@ -8,6 +9,7 @@ import {
   Acoes, Botao, Campo, Descricao, Destaque, Formulario, Info, Input, ItemLista,
   Lista, Mensagem, Pagina, Painel, Suave, Titulo, TituloPainel, Vazio,
 } from "@/styles/ui";
+import { ANIMACAO_ITEM, ANIMACAO_VAZIO } from "@/styles/movimento";
 
 const rotulo = config.rotulos.servico;
 
@@ -64,12 +66,11 @@ export default function ServicosPage() {
         {erro && <Mensagem $tipo="erro" role="alert">{erro}</Mensagem>}
       </Painel>
 
-      {!hidratado ? null : servicos.length === 0 ? (
-        <Vazio>Lista vazia. Use o formulário acima para começar.</Vazio>
-      ) : (
+      {hidratado && (
         <Lista>
+          <AnimatePresence initial={false} mode="popLayout">
           {servicos.map((s) => (
-            <ItemLista key={s.id}>
+            <ItemLista {...ANIMACAO_ITEM} key={s.id}>
               <Info>
                 <Destaque>{s.nome}</Destaque>
                 <Suave>{s.duracaoMinutos} min</Suave>
@@ -80,8 +81,15 @@ export default function ServicosPage() {
               </Acoes>
             </ItemLista>
           ))}
+          </AnimatePresence>
         </Lista>
       )}
+
+      <AnimatePresence>
+        {hidratado && servicos.length === 0 && (
+          <Vazio key="vazio" {...ANIMACAO_VAZIO}>Lista vazia. Use o formulário acima para começar.</Vazio>
+        )}
+      </AnimatePresence>
     </Pagina>
   );
 }

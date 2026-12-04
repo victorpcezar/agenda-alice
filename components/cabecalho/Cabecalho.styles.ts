@@ -1,7 +1,10 @@
-import styled from "styled-components";
+import { m } from "framer-motion";
 import Link from "next/link";
+import styled from "styled-components";
 
 export const Barra = styled.header`
+  /* Safe-area: no Android/PWA em tela cheia, o fundo passa por trás da barra de status. */
+  padding-top: env(safe-area-inset-top, 0px);
   background: ${({ theme }) => theme.cores.superficie};
   border-bottom: 1px solid ${({ theme }) => theme.cores.linha};
 
@@ -22,10 +25,10 @@ export const Conteudo = styled.div`
   gap: 8px 24px;
   max-width: 960px;
   margin: 0 auto;
-  padding: 12px 24px 0;
+  padding: 12px max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px));
 
   @media (max-width: 767px) {
-    padding: 12px 16px 0;
+    padding: 12px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
   }
 `;
 
@@ -50,7 +53,7 @@ export const Nav = styled.nav`
   gap: 4px;
 `;
 
-export const ItemNav = styled(Link)<{ $ativo: boolean }>`
+export const ItemNav = styled(Link)`
   position: relative;
   padding: 10px 12px 12px;
   font-size: 0.95rem;
@@ -60,20 +63,18 @@ export const ItemNav = styled(Link)<{ $ativo: boolean }>`
   border-radius: ${({ theme }) => theme.raios.md} ${({ theme }) => theme.raios.md} 0 0;
   transition: background-color ${({ theme }) => theme.movimento.estado};
 
-  /* Indicador da aba ativa: barra arredondada de 3px. */
-  &::after {
-    content: "";
-    position: absolute;
-    left: 12px;
-    right: 12px;
-    bottom: 0;
-    height: 3px;
-    border-radius: 3px;
-    background: ${({ $ativo, theme }) => ($ativo ? theme.cores.primaria : "transparent")};
-    transition: background-color ${({ theme }) => theme.movimento.estado};
-  }
-
   &:hover {
     background: ${({ theme }) => theme.cores.superficieSuave};
   }
+`;
+
+/** Indicador da aba ativa: barra arredondada de 3px que desliza entre as abas. */
+export const Indicador = styled(m.span)`
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: ${({ theme }) => theme.cores.primaria};
 `;
