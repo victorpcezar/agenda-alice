@@ -1,4 +1,4 @@
-import type { Servico } from "@/types/agendamento";
+import type { Servico } from "@/lib/tipos";
 
 interface Rotulo {
   singular: string;

@@ -6,10 +6,10 @@ import StyledComponentsRegistry from "@/lib/registry";
 import { AgendaProvider } from "@/context/AgendaProvider";
 import { GlobalStyle } from "@/styles/GlobalStyle";
 import { tema } from "@/styles/theme";
-import Cabecalho from "@/components/cabecalho/Cabecalho";
-import ProvedorMovimento from "@/components/movimento/ProvedorMovimento";
-import Notificacoes from "@/components/notificacoes/Notificacoes";
-import RegistrarServiceWorker from "@/components/pwa/RegistrarServiceWorker";
+import Cabecalho from "@/components/Cabecalho";
+import ProvedorMovimento from "@/components/ProvedorMovimento";
+import Notificacoes from "@/components/Notificacoes";
+import RegistrarServiceWorker from "@/components/RegistrarServiceWorker";
 
 export default function Providers({ children }: { children: ReactNode }) {
   return (

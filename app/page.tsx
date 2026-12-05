@@ -2,22 +2,26 @@
 
 import { AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import BuscaAgenda from "@/components/agenda/BuscaAgenda";
+import GrupoDia from "@/components/agenda/GrupoDia";
+import ItemAgendamento from "@/components/agenda/ItemAgendamento";
 import { config } from "@/config/app";
 import { useAgenda } from "@/context/AgendaProvider";
 import {
-  ehHoje, formatarDataHora, formatarMoeda, mascararData, mascararHora, paraDataHoraISO,
+  ehHoje, formatarMoeda, mascararData, mascararHora, paraDataHoraISO,
 } from "@/lib/format";
+import { agruparPorDia, chaveDia, type OrdemDias } from "@/lib/agrupamento";
+import { correspondeBusca } from "@/lib/busca";
 import { ordenarPorNome } from "@/lib/ordenacao";
 import {
-  ehFrequencia, OCORRENCIAS_PADRAO, OPCOES_FREQUENCIA, OPCOES_OCORRENCIAS, ROTULOS_FREQUENCIA,
+  ehFrequencia, OCORRENCIAS_PADRAO, OPCOES_FREQUENCIA, OPCOES_OCORRENCIAS,
 } from "@/lib/recorrencia";
-import { ANIMACAO_BLOCO, ANIMACAO_ITEM, ANIMACAO_VAZIO } from "@/styles/movimento";
-import type { Frequencia, StatusAgendamento } from "@/types/agendamento";
+import { ANIMACAO_BLOCO, ANIMACAO_VAZIO } from "@/styles/movimento";
+import type { Frequencia, StatusAgendamento } from "@/lib/tipos";
 import {
-  Aba, Acoes, BarraLista, Botao, Campo, CampoCheck, Confirmacao, Destaque, Filtros, Formulario, Info,
-  ItemLista, Input, Lista, Mensagem, Pagina, Painel, ResumoHoje, Select, Selo, Suave, TextoConfirmacao,
-  Titulo, TituloPainel, Vazio,
+  Aba, Acoes, AcoesVazio, BarraLista, Botao, Campo, CampoCheck, Confirmacao, Filtros, Formulario, Input,
+  Mensagem, Pagina, Painel, ResumoHoje, Select, TextoConfirmacao, TextoVazio, Titulo, TituloPainel, Vazio,
 } from "@/styles/ui";
 
 type Filtro = "todos" | StatusAgendamento;
@@ -47,6 +51,9 @@ export default function AgendaPage() {
   const [filtro, setFiltro] = useState<Filtro>("pendente");
   const [erro, setErro] = useState<string | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
+  const [busca, setBusca] = useState("");
+  const [dataBusca, setDataBusca] = useState("");
+  const clienteRef = useRef<HTMLSelectElement>(null);
 
   // Cópia ordenada A → Z para o <select>; o estado original não é alterado.
   const clientesOrdenados = useMemo(() => ordenarPorNome(clientes), [clientes]);
@@ -74,13 +81,31 @@ export default function AgendaPage() {
     if (totalCancelados === 0) setConfirmandoExclusao(false);
   }, [totalCancelados]);
 
-  const visiveis = useMemo(
-    () =>
-      agendamentos
-        .filter((a) => filtro === "todos" || a.status === filtro)
-        .sort((a, b) => a.dataHora.localeCompare(b.dataHora)),
-    [agendamentos, filtro],
+  // Data do filtro: só vale quando completa e existente (DD/MM/AAAA).
+  const chaveDataBusca = useMemo(
+    () => (dataBusca.length === 10 ? (paraDataHoraISO(dataBusca, "00:00")?.slice(0, 10) ?? null) : null),
+    [dataBusca],
   );
+  const dataInvalida = dataBusca.length === 10 && chaveDataBusca === null;
+  const filtrosAtivos = busca.trim() !== "" || dataBusca !== "";
+
+  // aba de status -> busca/data -> agrupamento por dia. O estado original não é alterado.
+  const grupos = useMemo(() => {
+    const filtrados = agendamentos.filter((a) => {
+      if (filtro !== "todos" && a.status !== filtro) return false;
+      if (chaveDataBusca && chaveDia(a.dataHora) !== chaveDataBusca) return false;
+      return correspondeBusca(
+        busca,
+        clientePorId.get(a.clienteId)?.nome ?? "",
+        servicoPorId.get(a.servicoId)?.nome ?? "",
+      );
+    });
+    // Histórico (concluídos/cancelados): dias mais recentes primeiro. Demais abas: próximos primeiro.
+    const ordem: OrdemDias = filtro === "concluido" || filtro === "cancelado" ? "decrescente" : "crescente";
+    return agruparPorDia(filtrados, ordem);
+  }, [agendamentos, filtro, busca, chaveDataBusca, clientePorId, servicoPorId]);
+
+  const totalVisiveis = useMemo(() => grupos.reduce((soma, g) => soma + g.agendamentos.length, 0), [grupos]);
 
   const salvar = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
@@ -103,6 +128,23 @@ export default function AgendaPage() {
     setOcorrencias(String(OCORRENCIAS_PADRAO));
     setErro(null);
     setFiltro("pendente");
+    // Garante que o novo agendamento apareça na lista.
+    setBusca("");
+    setDataBusca("");
+  };
+
+  const limparFiltros = (): void => {
+    setBusca("");
+    setDataBusca("");
+  };
+
+  // Atalho do estado vazio: leva ao campo Cliente do formulário "Novo agendamento".
+  const focarNovoAgendamento = (): void => {
+    const campo = clienteRef.current;
+    if (!campo) return;
+    const reduzirMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    campo.scrollIntoView({ behavior: reduzirMovimento ? "auto" : "smooth", block: "center" });
+    campo.focus({ preventScroll: true });
   };
 
   // O retorno ao usuário (toast) é disparado pelo AgendaProvider.
@@ -112,6 +154,11 @@ export default function AgendaPage() {
   };
 
   const semCadastro = hidratado && (clientes.length === 0 || servicos.length === 0);
+  // A exclusão em massa vale para todos os cancelados, mesmo os que a aba ou a busca escondem.
+  const apagaOcultos = filtro !== "cancelado" || filtrosAtivos;
+  const abaDeAgendar = filtro === "pendente" || filtro === "todos";
+  const mostrarAtalhoAgendar = !semCadastro && abaDeAgendar;
+  const orientarCadastro = semCadastro && abaDeAgendar;
 
   return (
     <Pagina>
@@ -134,7 +181,7 @@ export default function AgendaPage() {
           <Formulario onSubmit={salvar} noValidate>
             <Campo>
               {rotulos.cliente.singular}
-              <Select value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
+              <Select ref={clienteRef} value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
                 <option value="">Selecione</option>
                 {clientesOrdenados.map((c) => (
                   <option key={c.id} value={c.id}>{c.nome}</option>
@@ -235,6 +282,7 @@ export default function AgendaPage() {
             {totalCancelados === 1
               ? "Excluir 1 agendamento cancelado?"
               : `Excluir ${totalCancelados} agendamentos cancelados?`}{" "}
+            {apagaOcultos && "Isso vale para todos os cancelados, mesmo os que não aparecem na lista agora. "}
             Esta ação não pode ser desfeita.
           </TextoConfirmacao>
           <Acoes>
@@ -249,51 +297,63 @@ export default function AgendaPage() {
         )}
       </AnimatePresence>
 
-      {hidratado && (
-        <Lista>
-          <AnimatePresence initial={false} mode="popLayout">
-          {visiveis.map((a) => {
-            const cliente = clientePorId.get(a.clienteId);
-            const servico = servicoPorId.get(a.servicoId);
-            return (
-              <ItemLista key={a.id} {...ANIMACAO_ITEM}>
-                <Info>
-                  <Destaque>{formatarDataHora(a.dataHora)}</Destaque>
-                  <span>{cliente?.nome ?? "(removido)"} - {servico?.nome ?? "(removido)"}</span>
-                  <Suave>
-                    {servico ? `${servico.duracaoMinutos} min, ${formatarMoeda(servico.preco)}` : ""}
-                  </Suave>
-                  {a.recorrente && a.frequencia && (
-                    <Suave>Horário fixo: {ROTULOS_FREQUENCIA[a.frequencia]}</Suave>
-                  )}
-                </Info>
-                <Acoes>
-                  <Selo status={a.status} />
-                  {a.status === "pendente" && (
-                    <>
-                      <Botao $pequeno onClick={() => atualizarStatus(a.id, "concluido")}>Concluir</Botao>
-                      <Botao $variante="neutro" $pequeno onClick={() => atualizarStatus(a.id, "cancelado")}>
-                        Cancelar
-                      </Botao>
-                      {a.serieId && (
-                        <Botao $variante="neutro" $pequeno onClick={() => cancelarAPartirDe(a.id)}>
-                          Cancelar daqui em diante
-                        </Botao>
-                      )}
-                    </>
-                  )}
-                  <Botao $variante="perigo" $pequeno onClick={() => removerAgendamento(a.id)}>Excluir</Botao>
-                </Acoes>
-              </ItemLista>
-            );
-          })}
-          </AnimatePresence>
-        </Lista>
+      {hidratado && agendamentos.length > 0 && (
+        <BuscaAgenda
+          busca={busca}
+          data={dataBusca}
+          dataInvalida={dataInvalida}
+          filtrosAtivos={filtrosAtivos}
+          onBusca={setBusca}
+          onData={setDataBusca}
+          onLimpar={limparFiltros}
+        />
       )}
 
-      <AnimatePresence>
-        {hidratado && visiveis.length === 0 && (
-          <Vazio key="vazio" {...ANIMACAO_VAZIO}>Nenhum agendamento nesta lista.</Vazio>
+      {hidratado && (
+        <AnimatePresence initial={false}>
+          {grupos.map((grupo) => (
+            <GrupoDia key={grupo.chave} chave={grupo.chave} total={grupo.agendamentos.length}>
+              {grupo.agendamentos.map((a) => (
+                <ItemAgendamento
+                  key={a.id}
+                  agendamento={a}
+                  cliente={clientePorId.get(a.clienteId)}
+                  servico={servicoPorId.get(a.servicoId)}
+                  onConcluir={(id) => atualizarStatus(id, "concluido")}
+                  onCancelar={(id) => atualizarStatus(id, "cancelado")}
+                  onCancelarSerie={cancelarAPartirDe}
+                  onExcluir={removerAgendamento}
+                />
+              ))}
+            </GrupoDia>
+          ))}
+        </AnimatePresence>
+      )}
+
+      <AnimatePresence mode="wait">
+        {hidratado && totalVisiveis === 0 && filtrosAtivos && (
+          <Vazio key="vazio-filtros" {...ANIMACAO_VAZIO}>
+            <TextoVazio>Nenhum resultado para esses filtros.</TextoVazio>
+            <AcoesVazio>
+              <Botao $variante="neutro" $pequeno onClick={limparFiltros}>Limpar filtros</Botao>
+            </AcoesVazio>
+          </Vazio>
+        )}
+        {hidratado && totalVisiveis === 0 && !filtrosAtivos && (
+          <Vazio key="vazio-lista" {...ANIMACAO_VAZIO}>
+            <TextoVazio>Nenhum agendamento nesta lista.</TextoVazio>
+            {mostrarAtalhoAgendar && (
+              <AcoesVazio>
+                <Botao $pequeno onClick={focarNovoAgendamento}>Agendar agora</Botao>
+              </AcoesVazio>
+            )}
+            {orientarCadastro && (
+              <AcoesVazio>
+                <Link href="/clientes">Cadastrar {rotulos.cliente.plural.toLowerCase()}</Link>
+                <Link href="/servicos">Cadastrar {rotulos.servico.plural.toLowerCase()}</Link>
+              </AcoesVazio>
+            )}
+          </Vazio>
         )}
       </AnimatePresence>
     </Pagina>

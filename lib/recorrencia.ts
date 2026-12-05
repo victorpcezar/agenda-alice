@@ -1,4 +1,4 @@
-import type { Frequencia } from "@/types/agendamento";
+import type { Frequencia } from "@/lib/tipos";
 
 export const OPCOES_FREQUENCIA: ReadonlyArray<{ valor: Frequencia; rotulo: string }> = [
   { valor: "semanal", rotulo: "Toda semana" },

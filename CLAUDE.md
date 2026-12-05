@@ -27,17 +27,19 @@ divergência interna, pergunte antes de decidir.
 ## Arquitetura (respeitar)
 
     app/                       rotas: / (Agenda), /clientes, /servicos; layout.tsx e providers.tsx
-    components/<nome>/         componentes reutilizáveis (ex.: cabecalho/Cabecalho.tsx + Cabecalho.styles.ts)
+    components/                componentes globais, planos: Cabecalho, Notificacoes, ProvedorMovimento,
+                               RegistrarServiceWorker (cada um com seu .styles.ts quando tiver estilo)
+    components/agenda/         ItemAgendamento, GrupoDia e BuscaAgenda (só apresentação; a página injeta callbacks)
     config/app.ts              ponto único de adaptação do negócio (nome, rótulos, serviços iniciais)
-    context/AgendaProvider.tsx estado e regras de negócio (clientes, serviços, agendamentos)
-    hooks/useLocalStorage.ts   persistência segura para SSR (valida com type guards)
-    lib/                       funções puras: format, guards, id, recorrencia, registry
-    styles/                    theme, GlobalStyle e componentes de UI compartilhados (ui.tsx)
-    types/agendamento.ts       modelos de dados
+    context/                   AgendaProvider.tsx (estado e regras de negócio) e useLocalStorage.ts (persistência)
+    lib/                       tudo que não é tela nem estado: tipos.ts (modelos de dados), funções puras
+                               (format, guards, id, recorrencia, agrupamento, busca, ordenacao, notificacoes) e registry.tsx
+    styles/                    theme, GlobalStyle, movimento e componentes de UI compartilhados (ui.tsx)
 
 - Regras de negócio e mutações de estado ficam no **contexto**; páginas só consomem `useAgenda()`.
 - Lógica pura e reutilizável (ordenação, formatação, datas) vai em `lib/`, sem dependência de React.
-- Componentes de UI compartilhados ficam em `styles/ui.tsx`; componentes específicos em `components/<nome>/`.
+- Componentes de UI compartilhados ficam em `styles/ui.tsx`; componentes globais em `components/` (sem subpasta
+  para um arquivo só) e os de uma tela em `components/<tela>/`.
 - Importe com o alias `@/` (não use caminhos relativos como `../../config/app`).
 - Páginas e componentes com hooks/estado têm `"use client"` no topo.
 - **Nunca mutar o estado**: ao ordenar ou filtrar, trabalhe em cópia (`[...lista].sort(...)`, `.filter(...)`).
@@ -62,12 +64,10 @@ divergência interna, pergunte antes de decidir.
 
 ## Armadilhas conhecidas
 
-- Existem **cópias duplicadas na raiz** do repositório (`AgendaProvider.tsx`, `ui.tsx`, `format.ts`, `guards.ts`,
-  `recorrencia.ts`, `agendamento.ts`, `app.ts`, `page.tsx`). Elas **não são usadas**, mas o `tsconfig` as inclui
-  na checagem de tipos. Edite sempre as versões dentro das pastas (`context/`, `styles/`, `lib/`, `types/`,
-  `config/`, `app/`).
+- Não deixe arquivos de código soltos na raiz: o `tsconfig` compila `**/*.ts(x)`, então cópias esquecidas ali
+  entram na checagem de tipos (já houve 8 duplicados antigos, removidos).
 - Fontes via `next/font/google` exigem acesso à internet durante o `build`.
-- O `tsconfig.json` exclui as cópias duplicadas da raiz; apague-as quando quiser e remova a exclusão.
+- Há um único lockfile oficial: `pnpm-lock.yaml`. Não gere `package-lock.json`.
 
 ## Validação antes de concluir qualquer tarefa
 

@@ -4,8 +4,8 @@ Next.js (App Router) + TypeScript estrito + styled-components. Dados salvos no `
 
 ## Rodar
 
-    npm install
-    npm run dev
+    pnpm install
+    pnpm run dev
 
 ## Adaptar para outro negócio
 
@@ -21,13 +21,12 @@ Cores e raios ficam em `styles/theme.ts`.
 
 ## Estrutura
 
-    config/app.ts              configuração do negócio
-    types/agendamento.ts       modelos de dados
-    context/AgendaProvider.tsx estado e regras de negócio
-    hooks/useLocalStorage.ts   persistência segura para SSR
-    lib/                       formatação, validação (guards) e utilitários
-    styles/                    tema, estilos globais e componentes de UI
     app/                       páginas: / (agenda), /clientes, /servicos
+    components/                cabeçalho, notificações e componentes da tela de agenda (components/agenda/)
+    config/app.ts              configuração do negócio
+    context/                   AgendaProvider (estado e regras) e useLocalStorage (persistência segura para SSR)
+    lib/                       tipos (tipos.ts), formatação, validação (guards) e utilitários
+    styles/                    tema, estilos globais, movimento e componentes de UI
 
 ## Horários fixos (recorrência)
 

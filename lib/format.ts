@@ -78,3 +78,9 @@ export function formatarDataCurta(iso: string): string {
   if (Number.isNaN(data.getTime())) return iso;
   return data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 }
+
+/** "2026-11-10T14:30" -> "14:30" (sem depender de fuso horário). */
+export function formatarHora(iso: string): string {
+  const partes = /T(\d{2}):(\d{2})/.exec(iso);
+  return partes ? `${partes[1]}:${partes[2]}` : iso;
+}

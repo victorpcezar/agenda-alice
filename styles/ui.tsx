@@ -2,7 +2,7 @@ import { m } from "framer-motion";
 import type { ReactNode } from "react";
 import styled, { css } from "styled-components";
 import { TRANSICAO } from "@/styles/movimento";
-import type { StatusAgendamento } from "@/types/agendamento";
+import type { StatusAgendamento } from "@/lib/tipos";
 
 const MOBILE = "@media (max-width: 767px)";
 const DESKTOP = "@media (min-width: 768px)";
@@ -89,6 +89,9 @@ export const Campo = styled.label`
 `;
 
 const controle = css`
+  /* Largura da célula (não a intrínseca do <input>): evita transbordar colunas estreitas da grade. */
+  width: 100%;
+  min-width: 0;
   min-height: 44px;
   padding: 10px 14px;
   font: inherit;
@@ -251,6 +254,18 @@ export const Vazio = styled(m.div)`
     font-weight: 600;
     color: ${({ theme }) => theme.cores.primariaHover};
   }
+`;
+
+export const TextoVazio = styled.p`
+  margin: 0;
+`;
+
+export const AcoesVazio = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
 `;
 
 /** Linha com os filtros à esquerda e ações da lista (ex.: excluir cancelados) à direita. */

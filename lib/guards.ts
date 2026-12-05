@@ -1,4 +1,4 @@
-import type { Agendamento, Cliente, Servico } from "@/types/agendamento";
+import type { Agendamento, Cliente, Servico } from "@/lib/tipos";
 
 const STATUS_VALIDOS: readonly string[] = ["pendente", "concluido", "cancelado"];
 const FREQUENCIAS_VALIDAS: readonly string[] = ["semanal", "quinzenal", "mensal"];

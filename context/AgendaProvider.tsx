@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import { config } from "@/config/app";
-import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { useLocalStorage } from "@/context/useLocalStorage";
 import { formatarDataCurta } from "@/lib/format";
 import { ehListaAgendamentos, ehListaClientes, ehListaServicos } from "@/lib/guards";
 import { gerarId } from "@/lib/id";
@@ -17,7 +17,7 @@ import type {
   Resultado,
   Servico,
   StatusAgendamento,
-} from "@/types/agendamento";
+} from "@/lib/tipos";
 
 const SERVICOS_INICIAIS: Servico[] = [...config.servicosIniciais];
 const MS_POR_MINUTO = 60_000;
