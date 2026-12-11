@@ -5,12 +5,14 @@ import { config } from "@/config/app";
 import { useLocalStorage } from "@/context/useLocalStorage";
 import { formatarDataCurta } from "@/lib/format";
 import { ehListaAgendamentos, ehListaClientes, ehListaServicos } from "@/lib/guards";
+import { intervalosOcupados, MS_POR_MINUTO, sobrepoe } from "@/lib/conflitos";
 import { gerarId } from "@/lib/id";
 import { notificar, type DetalhesAgendamento } from "@/lib/notificacoes";
 import { gerarDatas, LIMITE_OCORRENCIAS } from "@/lib/recorrencia";
 import type {
   Agendamento,
   Cliente,
+  DadosEdicaoAgendamento,
   NovoAgendamento,
   NovoCliente,
   NovoServico,
@@ -20,7 +22,6 @@ import type {
 } from "@/lib/tipos";
 
 const SERVICOS_INICIAIS: Servico[] = [...config.servicosIniciais];
-const MS_POR_MINUTO = 60_000;
 const { cliente: rotuloCliente, servico: rotuloServico } = config.rotulos;
 
 interface AgendaContexto {
@@ -34,6 +35,8 @@ interface AgendaContexto {
   removerCliente: (id: string) => Resultado;
   /** `ocorrencias` só vale para horários fixos (recorrente + frequencia). */
   agendar: (dados: NovoAgendamento, ocorrencias?: number) => Resultado;
+  /** Altera cliente, serviço e data/hora de um agendamento pendente, validando conflito de horário. */
+  editarAgendamento: (id: string, dados: DadosEdicaoAgendamento) => Resultado;
   atualizarStatus: (id: string, status: StatusAgendamento) => void;
   /** Cancela este agendamento e, se for de uma série, os próximos ainda pendentes. */
   cancelarAPartirDe: (id: string) => void;
@@ -110,14 +113,7 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
     const quantidade = Math.min(Math.max(Math.trunc(ocorrencias), 1), LIMITE_OCORRENCIAS);
     const datas = frequencia ? gerarDatas(dados.dataHora, frequencia, quantidade) : [dados.dataHora];
 
-    // Intervalos já ocupados por agendamentos pendentes.
-    const ocupados = agendamentos.flatMap((a) => {
-      if (a.status !== "pendente") return [];
-      const outro = servicos.find((s) => s.id === a.servicoId);
-      if (!outro) return [];
-      const inicio = new Date(a.dataHora).getTime();
-      return [{ inicio, fim: inicio + outro.duracaoMinutos * MS_POR_MINUTO }];
-    });
+    const ocupados = intervalosOcupados(agendamentos, servicos);
 
     const duracaoMs = servico.duracaoMinutos * MS_POR_MINUTO;
     const serieId = frequencia ? gerarId() : undefined;
@@ -127,7 +123,7 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
     for (const dataHora of datas) {
       const inicio = new Date(dataHora).getTime();
       const fim = inicio + duracaoMs;
-      const conflito = !config.permitirSobreposicao && ocupados.some((o) => inicio < o.fim && o.inicio < fim);
+      const conflito = !config.permitirSobreposicao && sobrepoe(inicio, fim, ocupados);
       if (conflito) {
         puladas.push(dataHora);
         continue;
@@ -172,6 +168,31 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
           ? criados
           : `${criados} Datas puladas por conflito de horário: ${puladas.map(formatarDataCurta).join(", ")}.`,
     };
+  };
+
+  const editarAgendamento = (id: string, dados: DadosEdicaoAgendamento): Resultado => {
+    const alvo = agendamentos.find((a) => a.id === id);
+    if (!alvo) return falha("Agendamento não encontrado.");
+    if (alvo.status !== "pendente") return falha("Só é possível editar agendamentos pendentes.");
+
+    const servico = servicos.find((s) => s.id === dados.servicoId);
+    if (!servico) return falha(`Selecione o campo “${rotuloServico.singular}”.`);
+    if (!clientes.some((c) => c.id === dados.clienteId)) {
+      return falha(`Selecione o campo “${rotuloCliente.singular}”.`);
+    }
+    if (Number.isNaN(new Date(dados.dataHora).getTime())) return falha("Informe uma data e hora válidas.");
+
+    // O próprio agendamento não conta como conflito.
+    const inicio = new Date(dados.dataHora).getTime();
+    const fim = inicio + servico.duracaoMinutos * MS_POR_MINUTO;
+    const ocupados = intervalosOcupados(agendamentos, servicos, id);
+    if (!config.permitirSobreposicao && sobrepoe(inicio, fim, ocupados)) {
+      return falha("Já existe um agendamento pendente que ocupa esse horário.");
+    }
+
+    setAgendamentos((prev) => prev.map((a) => (a.id === id ? { ...a, ...dados } : a)));
+    notificar.agendamentoEditado(detalhesDe({ ...alvo, ...dados }));
+    return { ok: true };
   };
 
   const atualizarStatus = (id: string, status: StatusAgendamento): void => {
@@ -227,6 +248,7 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
         adicionarCliente,
         removerCliente,
         agendar,
+        editarAgendamento,
         atualizarStatus,
         cancelarAPartirDe,
         removerAgendamento,

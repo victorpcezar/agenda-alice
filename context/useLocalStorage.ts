@@ -12,6 +12,7 @@ export function useLocalStorage<T>(
   chave: string,
   inicial: T,
   validar: (valor: unknown) => valor is T,
+  sanitizar?: (valor: unknown) => T | null,
 ): readonly [T, Dispatch<SetStateAction<T>>, boolean] {
   const [valor, setValor] = useState<T>(inicial);
   const [hidratado, setHidratado] = useState(false);
@@ -21,13 +22,20 @@ export function useLocalStorage<T>(
       const bruto = window.localStorage.getItem(chave);
       if (bruto !== null) {
         const lido: unknown = JSON.parse(bruto);
-        if (validar(lido)) setValor(lido);
+        if (validar(lido)) {
+          setValor(lido);
+        } else if (sanitizar) {
+          const recuperado = sanitizar(lido);
+          if (recuperado !== null) {
+            setValor(recuperado);
+          }
+        }
       }
     } catch {
       // JSON corrompido ou storage indisponível: mantém o valor inicial.
     }
     setHidratado(true);
-  }, [chave, validar]);
+  }, [chave, validar, sanitizar]);
 
   useEffect(() => {
     if (!hidratado) return;

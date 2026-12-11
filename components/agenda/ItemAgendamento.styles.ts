@@ -5,7 +5,7 @@ import type { StatusAgendamento } from "@/lib/tipos";
 const MOBILE = "@media (max-width: 767px)";
 
 /** Card do agendamento. A borda esquerda de 3px sinaliza o status de forma discreta. */
-export const Cartao = styled(m.li)<{ $status: StatusAgendamento }>`
+export const Cartao = styled(m.li)<{ $status: StatusAgendamento; $editando?: boolean }>`
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -21,6 +21,16 @@ export const Cartao = styled(m.li)<{ $status: StatusAgendamento }>`
           : theme.cores.linha};
   border-radius: ${({ theme }) => theme.raios.lg};
   transition: border-color ${({ theme }) => theme.movimento.cartao};
+
+  /* Card que está sendo editado no formulário. */
+  ${({ $editando, theme }) =>
+    $editando &&
+    `
+    border-top-color: ${theme.cores.primaria};
+    border-right-color: ${theme.cores.primaria};
+    border-bottom-color: ${theme.cores.primaria};
+    box-shadow: ${theme.sombras.foco};
+  `}
 
   &:hover {
     border-top-color: ${({ theme }) => theme.cores.destaque};
@@ -137,9 +147,10 @@ export const Acoes = styled.div`
   }
 `;
 
-/** Ação principal (Concluir): sozinha, em destaque; ocupa a largura toda no mobile. */
+/** Ações de rotina (Concluir e Editar): juntas, longe das destrutivas; dividem a largura no mobile. */
 export const AcaoPrincipal = styled.div`
   display: flex;
+  gap: 8px;
 
   ${MOBILE} {
     & > button {

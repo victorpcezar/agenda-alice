@@ -28,5 +28,7 @@ export type StatusAgendamento = Agendamento["status"];
 export type NovoServico = Omit<Servico, "id">;
 export type NovoCliente = Omit<Cliente, "id">;
 export type NovoAgendamento = Omit<Agendamento, "id" | "status" | "serieId">;
+/** Campos editáveis de um agendamento existente (status e série não mudam na edição). */
+export type DadosEdicaoAgendamento = Pick<Agendamento, "clienteId" | "servicoId" | "dataHora">;
 
 export type Resultado = { ok: true; mensagem?: string } | { ok: false; erro: string };

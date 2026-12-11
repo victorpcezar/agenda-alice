@@ -34,6 +34,10 @@ export const notificar = {
     toast.success("Agendamento concluído", { description: resumo(detalhes) });
   },
 
+  agendamentoEditado(detalhes: DetalhesAgendamento): void {
+    toast.success("Agendamento atualizado", { description: resumo(detalhes) });
+  },
+
   agendamentoExcluido(detalhes: DetalhesAgendamento): void {
     toast.success("Agendamento excluído", { description: resumo(detalhes) });
   },

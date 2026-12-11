@@ -14,6 +14,8 @@ interface ConfigApp {
   prefixoStorage: string;
   /** false = um único profissional: dois agendamentos pendentes não podem ocupar o mesmo horário. */
   permitirSobreposicao: boolean;
+  /** Atalhos de horário ("HH:MM") exibidos abaixo do campo Hora do formulário de agendamento. */
+  horariosRapidos: string[];
   rotulos: {
     agenda: string;
     cliente: Rotulo;
@@ -38,6 +40,7 @@ export const config: ConfigApp = {
   descricao: "Agendamentos, clientes e serviços.",
   prefixoStorage: "agenda",
   permitirSobreposicao: false,
+  horariosRapidos: ["09:00", "10:00", "14:00", "15:00", "16:00", "17:00"],
   rotulos: {
     agenda: "Agenda",
     cliente: { singular: "Cliente", plural: "Clientes", exemplo: "Maria Souza" },

@@ -47,11 +47,11 @@ export const ResumoHoje = styled.p`
   border-radius: ${({ theme }) => theme.raios.pilula};
 `;
 
-export const Painel = styled.section`
+export const Painel = styled.section<{ $destaque?: boolean }>`
   margin-bottom: 32px;
   padding: 24px;
   background: ${({ theme }) => theme.cores.superficie};
-  border: 1px solid ${({ theme }) => theme.cores.linha};
+  border: 1px solid ${({ $destaque, theme }) => ($destaque ? theme.cores.primaria : theme.cores.linha)};
   border-radius: ${({ theme }) => theme.raios.lg};
   box-shadow: ${({ theme }) => theme.sombras.cartao};
 
@@ -68,16 +68,194 @@ export const TituloPainel = styled.h2`
   color: ${({ theme }) => theme.cores.tinta};
 `;
 
-export const Formulario = styled.form`
+/** `$topo`: alinha os campos pelo topo (use quando algum campo tem atalhos abaixo e fica mais alto). */
+export type ColunasFormulario = 2 | 3;
+
+export const Formulario = styled.form<{ $topo?: boolean; $colunas?: ColunasFormulario }>`
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
-  align-items: end;
+  align-items: ${({ $topo }) => ($topo ? "start" : "end")};
 
   ${DESKTOP} {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(${({ $colunas = 3 }) => $colunas}, minmax(0, 1fr));
     gap: 16px 20px;
   }
+`;
+
+/** Campo + atalhos logo abaixo. */
+export const CampoComAtalhos = styled.div`
+  display: grid;
+  gap: 8px;
+`;
+
+export const Atalhos = styled.div`
+  display: flex;
+  gap: 8px;
+  /* Espaço para o anel de foco não ser cortado pelo overflow. */
+  padding: 3px;
+  margin: -3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+`;
+
+/** Chip de atalho (Hoje, Amanhã, 09:00…). Preenche o campo; nunca envia o formulário. */
+export const Atalho = styled(m.button).attrs({ whileTap: { scale: 0.96 } })<{ $ativo?: boolean; $ocupado?: boolean }>`
+  flex: none;
+  min-height: 32px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  color: ${({ $ativo, theme }) => ($ativo ? theme.cores.sobrePrimariaFundo : theme.cores.tintaSuave)};
+  background: ${({ $ativo, theme }) => ($ativo ? theme.cores.primariaFundo : theme.cores.superficie)};
+  border: 1px solid ${({ $ativo, theme }) => ($ativo ? theme.cores.destaque : theme.cores.linha)};
+  border-radius: ${({ theme }) => theme.raios.pilula};
+  transition:
+    background-color ${({ theme }) => theme.movimento.estado},
+    border-color ${({ theme }) => theme.movimento.estado},
+    color ${({ theme }) => theme.movimento.estado};
+
+  /* Horário que já tem agendamento pendente na data escolhida. */
+  ${({ $ocupado, theme }) =>
+    $ocupado &&
+    `
+    &::before {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-right: 6px;
+      vertical-align: middle;
+      border-radius: 50%;
+      background: ${theme.cores.primaria};
+    }
+  `}
+
+  &:hover:not(:disabled) {
+    background: ${({ $ativo, theme }) => ($ativo ? theme.cores.primariaFundo : theme.cores.superficieSuave)};
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    text-decoration: line-through;
+  }
+
+  /* Toque: alvo mínimo confortável (44px). */
+  @media (pointer: coarse) {
+    min-height: 44px;
+    padding: 0 14px;
+  }
+`;
+
+/** Explica os indicadores dos chips de horário. */
+export const LegendaAtalhos = styled.p`
+  margin: 0;
+  font-size: 0.75rem;
+  color: ${({ theme }) => theme.cores.tintaSuave};
+`;
+
+/** Rodapé do formulário: horário fixo, resumo e botões, separados dos campos por uma linha. */
+export const RodapeFormulario = styled.div`
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid ${({ theme }) => theme.cores.linha};
+`;
+
+/** Frequência e quantidade da série (aparecem com "Horário fixo"). */
+export const OpcoesSerie = styled(m.div)`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+
+  ${DESKTOP} {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 20px;
+  }
+`;
+
+/** Resumo discreto antes do envio. */
+export const ResumoAgendamento = styled.p`
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: ${({ theme }) => theme.cores.tinta};
+  background: ${({ theme }) => theme.cores.superficieSuave};
+  border-radius: ${({ theme }) => theme.raios.md};
+`;
+
+export const AvisoResumo = styled.span`
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: ${({ theme }) => theme.cores.sobrePerigoFundo};
+`;
+
+/** Linha final: dica do que falta (à esquerda) e botões (à direita). */
+export const LinhaEnvio = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+`;
+
+export const DicaEnvio = styled.span`
+  flex: 1 1 220px;
+  font-size: 0.875rem;
+  color: ${({ theme }) => theme.cores.tintaSuave};
+`;
+
+/** Botões do formulário (ex.: Agendar e Cancelar edição). */
+export const AcoesFormulario = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  & > button {
+    flex: 0 1 auto;
+    min-width: 200px;
+  }
+
+  ${DESKTOP} {
+    margin-left: auto;
+  }
+
+  ${MOBILE} {
+    width: 100%;
+
+    & > button {
+      flex: 1 1 100%;
+    }
+  }
+`;
+
+/** Aviso do modo de edição, no topo do formulário. */
+export const BannerEdicao = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  color: ${({ theme }) => theme.cores.sobrePrimariaFundo};
+  background: ${({ theme }) => theme.cores.primariaFundo};
+  border-radius: ${({ theme }) => theme.raios.md};
 `;
 
 export const Campo = styled.label`
@@ -96,6 +274,7 @@ const controle = css`
   padding: 10px 14px;
   font: inherit;
   font-weight: 400;
+  line-height: 1.25;
   color: ${({ theme }) => theme.cores.tinta};
   background: ${({ theme }) => theme.cores.superficie};
   border: 1px solid ${({ theme }) => theme.cores.linha};
@@ -107,6 +286,26 @@ const controle = css`
   &::placeholder {
     color: ${({ theme }) => theme.cores.tintaSuave};
     opacity: 0.75;
+  }
+
+  /* Data e hora nativas: mesma caixa dos demais campos; o formato vem do idioma do sistema (pt-BR). */
+  &[type="date"],
+  &[type="time"] {
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  &::-webkit-date-and-time-value {
+    text-align: left;
+  }
+
+  &::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.6;
+  }
+
+  &::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
   }
 
   &:focus {
@@ -123,6 +322,14 @@ export const Input = styled.input`
 export const Select = styled.select`
   ${controle}
   cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 40px;
+  background-image: ${({ theme }) =>
+    `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='${encodeURIComponent(theme.cores.tintaSuave)}' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`};
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px 8px;
 `;
 
 type Variante = "primario" | "perigo" | "perigoForte" | "neutro";

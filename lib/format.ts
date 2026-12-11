@@ -43,12 +43,6 @@ export function mascararData(valor: string): string {
   return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
 }
 
-export function mascararHora(valor: string): string {
-  const d = valor.replace(/\D/g, "").slice(0, 4);
-  if (d.length <= 2) return d;
-  return `${d.slice(0, 2)}:${d.slice(2)}`;
-}
-
 /** Converte "10/11/2026" + "14:30" em "2026-11-10T14:30". Retorna null se for inválido. */
 export function paraDataHoraISO(data: string, hora: string): string | null {
   const dm = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(data);
@@ -83,4 +77,38 @@ export function formatarDataCurta(iso: string): string {
 export function formatarHora(iso: string): string {
   const partes = /T(\d{2}):(\d{2})/.exec(iso);
   return partes ? `${partes[1]}:${partes[2]}` : iso;
+}
+
+/** "2026-11-10T14:30" -> "10/11/2026" (sem depender de fuso horário). */
+export function isoParaDataBR(iso: string): string {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : "";
+}
+
+const dois = (n: number): string => String(n).padStart(2, "0");
+
+/** Date local -> "2026-11-10" (formato do <input type="date">). Usa os getters locais, nunca UTC. */
+export function formatarDataCampo(data: Date): string {
+  return `${data.getFullYear()}-${dois(data.getMonth() + 1)}-${dois(data.getDate())}`;
+}
+
+/** Hoje (ou `base`) deslocado em `dias`, como "AAAA-MM-DD". Ex.: 0 = hoje, 1 = amanhã. */
+export function dataRelativaCampo(dias: number, base: Date = new Date()): string {
+  return formatarDataCampo(new Date(base.getFullYear(), base.getMonth(), base.getDate() + dias));
+}
+
+/**
+ * Data do campo ("AAAA-MM-DD") + hora ("HH:MM") -> dataHora interna ("AAAA-MM-DDTHH:MM").
+ * Só reordena texto e reaproveita a validação de `paraDataHoraISO`; não há conversão de fuso.
+ */
+export function montarDataHoraISO(dataCampo: string, hora: string): string | null {
+  return paraDataHoraISO(isoParaDataBR(dataCampo), hora);
+}
+
+/** Horário de término estimado ("15:30") para um início ISO local e uma duração em minutos. */
+export function horaFinalEstimada(dataHora: string, duracaoMinutos: number): string {
+  const inicio = new Date(dataHora);
+  if (Number.isNaN(inicio.getTime())) return "";
+  const fim = new Date(inicio.getTime() + duracaoMinutos * 60_000);
+  return `${dois(fim.getHours())}:${dois(fim.getMinutes())}`;
 }

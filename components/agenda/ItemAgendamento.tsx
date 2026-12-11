@@ -14,7 +14,10 @@ export interface ItemAgendamentoProps {
   agendamento: Agendamento;
   cliente?: Cliente;
   servico?: Servico;
+  /** Este card está carregado no formulário em modo de edição. */
+  editando?: boolean;
   onConcluir: (id: string) => void;
+  onEditar: (id: string) => void;
   onCancelar: (id: string) => void;
   onCancelarSerie: (id: string) => void;
   onExcluir: (id: string) => void;
@@ -40,7 +43,9 @@ export default function ItemAgendamento({
   agendamento,
   cliente,
   servico,
+  editando = false,
   onConcluir,
+  onEditar,
   onCancelar,
   onCancelarSerie,
   onExcluir,
@@ -55,7 +60,7 @@ export default function ItemAgendamento({
   const contexto = `${nomeCliente}, ${hora}`;
 
   return (
-    <Cartao $status={status} {...ANIMACAO_ITEM}>
+    <Cartao $status={status} $editando={editando} {...ANIMACAO_ITEM}>
       <Topo>
         <Hora dateTime={dataHora} $apagado={cancelado}>{hora}</Hora>
         <Dados>
@@ -82,6 +87,15 @@ export default function ItemAgendamento({
             <AcaoPrincipal>
               <Botao $pequeno aria-label={`Concluir agendamento de ${contexto}`} onClick={() => onConcluir(id)}>
                 Concluir
+              </Botao>
+              <Botao
+                $variante="neutro"
+                $pequeno
+                disabled={editando}
+                aria-label={`Editar agendamento de ${contexto}`}
+                onClick={() => onEditar(id)}
+              >
+                {editando ? "Editando" : "Editar"}
               </Botao>
             </AcaoPrincipal>
           )}

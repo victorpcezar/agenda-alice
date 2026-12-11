@@ -68,17 +68,17 @@ export default function ClientesPage() {
       {hidratado && (
         <Lista>
           <AnimatePresence initial={false} mode="popLayout">
-          {clientesOrdenados.map((c) => (
-            <ItemLista {...ANIMACAO_ITEM} key={c.id}>
-              <Info>
-                <Destaque>{c.nome}</Destaque>
-                <Suave>{c.telefone}</Suave>
-              </Info>
-              <Acoes>
-                <Botao $variante="perigo" $pequeno onClick={() => remover(c.id)}>Remover</Botao>
-              </Acoes>
-            </ItemLista>
-          ))}
+            {clientesOrdenados.map((c) => (
+              <ItemLista {...ANIMACAO_ITEM} key={c.id}>
+                <Info>
+                  <Destaque>{c.nome}</Destaque>
+                  <Suave>{c.telefone}</Suave>
+                </Info>
+                <Acoes>
+                  <Botao $variante="perigo" $pequeno onClick={() => remover(c.id)}>Remover</Botao>
+                </Acoes>
+              </ItemLista>
+            ))}
           </AnimatePresence>
         </Lista>
       )}

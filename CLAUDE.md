@@ -33,7 +33,7 @@ divergência interna, pergunte antes de decidir.
     config/app.ts              ponto único de adaptação do negócio (nome, rótulos, serviços iniciais)
     context/                   AgendaProvider.tsx (estado e regras de negócio) e useLocalStorage.ts (persistência)
     lib/                       tudo que não é tela nem estado: tipos.ts (modelos de dados), funções puras
-                               (format, guards, id, recorrencia, agrupamento, busca, ordenacao, notificacoes) e registry.tsx
+                               (format, guards, id, recorrencia, agrupamento, busca, conflitos, ordenacao, notificacoes) e registry.tsx
     styles/                    theme, GlobalStyle, movimento e componentes de UI compartilhados (ui.tsx)
 
 - Regras de negócio e mutações de estado ficam no **contexto**; páginas só consomem `useAgenda()`.
@@ -52,6 +52,15 @@ divergência interna, pergunte antes de decidir.
   `styles/movimento.ts`, que espelham o DESIGN_SPEC (150/180/220ms). Componentes estilizados animados são
   `styled(m.li)` etc. `MotionConfig reducedMotion="user"` já respeita "reduzir movimento".
   Nunca use `transform: none !important` no CSS global: quebra o Framer Motion e os toasts.
+- **Edição de agendamento:** acontece no formulário principal da Agenda (`editandoId` na página; ação
+  `editarAgendamento` no `AgendaProvider`). Só agendamentos pendentes, uma ocorrência por vez (a série continua
+  ligada). A regra de conflito vive em `lib/conflitos.ts` e é compartilhada por `agendar` e `editarAgendamento`
+  (na edição o próprio id é ignorado). Atalhos de horário ficam em `config.horariosRapidos`.
+- **Data e hora do formulário:** usam `<input type="date">` e `<input type="time">` nativos. O estado da tela guarda
+  a data como `AAAA-MM-DD`; `montarDataHoraISO` (lib/format) só reordena texto e valida, gerando o `dataHora`
+  interno (`AAAA-MM-DDTHH:MM`, formato salvo no localStorage). Nunca converta data com `new Date("AAAA-MM-DD")` nem
+  `toISOString()` (UTC desloca o dia): use os getters locais (`dataRelativaCampo`) ou texto. O formato exibido
+  (`dd/mm/aaaa`) vem do idioma do sistema; resumos e listas formatam à mão com `isoParaDataBR`.
 - **Toasts:** só `lib/notificacoes.ts` importa `toast` do sonner; as chamadas partem do `AgendaProvider`
   (handlers de evento, nunca dentro de `setState` updater nem de `useEffect`). Páginas não disparam toast.
   Erros de validação de formulário continuam inline, perto dos campos.
