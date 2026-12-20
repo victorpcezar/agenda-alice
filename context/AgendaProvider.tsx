@@ -3,12 +3,13 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { config } from "@/config/app";
 import { useLocalStorage } from "@/context/useLocalStorage";
-import { formatarDataCurta } from "@/lib/format";
+import { formatarDataCurta, validarDataHoraAgendamento } from "@/lib/format";
 import { ehListaAgendamentos, ehListaClientes, ehListaServicos } from "@/lib/guards";
-import { intervalosOcupados, MS_POR_MINUTO, sobrepoe } from "@/lib/conflitos";
+import { duracaoEfetivaMinutos, intervalosOcupados, MS_POR_MINUTO, sobrepoe } from "@/lib/conflitos";
 import { gerarId } from "@/lib/id";
 import { notificar, type DetalhesAgendamento } from "@/lib/notificacoes";
 import { gerarDatas, LIMITE_OCORRENCIAS } from "@/lib/recorrencia";
+import { planejarEdicao } from "@/lib/serie";
 import type {
   Agendamento,
   Cliente,
@@ -29,18 +30,24 @@ interface AgendaContexto {
   servicos: Servico[];
   clientes: Cliente[];
   agendamentos: Agendamento[];
-  adicionarServico: (dados: NovoServico) => void;
+  erroPersistencia: string | null;
+  restaurarDados: (dados: { clientes: Cliente[]; servicos: Servico[]; agendamentos: Agendamento[] }) => void;
+  adicionarServico: (dados: NovoServico) => Servico;
   removerServico: (id: string) => Resultado;
-  adicionarCliente: (dados: NovoCliente) => void;
+  adicionarCliente: (dados: NovoCliente) => Cliente;
   removerCliente: (id: string) => Resultado;
   /** `ocorrencias` só vale para horários fixos (recorrente + frequencia). */
   agendar: (dados: NovoAgendamento, ocorrencias?: number) => Resultado;
-  /** Altera cliente, serviço e data/hora de um agendamento pendente, validando conflito de horário. */
+  /**
+   * Altera cliente, serviço, data/hora e (opcionalmente) a recorrência de um agendamento pendente,
+   * validando conflito de horário. Mudar a recorrência recria as ocorrências futuras da série, sem duplicar.
+   */
   editarAgendamento: (id: string, dados: DadosEdicaoAgendamento) => Resultado;
   atualizarStatus: (id: string, status: StatusAgendamento) => void;
   /** Cancela este agendamento e, se for de uma série, os próximos ainda pendentes. */
   cancelarAPartirDe: (id: string) => void;
   removerAgendamento: (id: string) => void;
+  removerAPartirDe: (id: string) => number;
   /** Exclui de uma vez todos os agendamentos com status "cancelado". */
   removerCancelados: () => Resultado;
 }
@@ -52,21 +59,26 @@ const falha = (erro: string): Resultado => ({ ok: false, erro });
 export function AgendaProvider({ children }: { children: ReactNode }) {
   const prefixo = config.prefixoStorage;
 
-  const [servicos, setServicos, servicosOk] = useLocalStorage<Servico[]>(
+  const [servicos, setServicos, servicosOk, erroServicos] = useLocalStorage<Servico[]>(
     `${prefixo}:servicos`,
     SERVICOS_INICIAIS,
     ehListaServicos,
   );
-  const [clientes, setClientes, clientesOk] = useLocalStorage<Cliente[]>(
+  const [clientes, setClientes, clientesOk, erroClientes] = useLocalStorage<Cliente[]>(
     `${prefixo}:clientes`,
     [],
     ehListaClientes,
   );
-  const [agendamentos, setAgendamentos, agendamentosOk] = useLocalStorage<Agendamento[]>(
+  const [agendamentos, setAgendamentos, agendamentosOk, erroAgendamentos] = useLocalStorage<Agendamento[]>(
     `${prefixo}:agendamentos`,
     [],
     ehListaAgendamentos,
   );
+  const restaurarDados = (dados: { clientes: Cliente[]; servicos: Servico[]; agendamentos: Agendamento[] }): void => {
+    setClientes(dados.clientes);
+    setServicos(dados.servicos);
+    setAgendamentos(dados.agendamentos);
+  };
 
   // Dados legíveis de um agendamento para as notificações.
   const detalhesDe = (a: Agendamento): DetalhesAgendamento => ({
@@ -75,8 +87,11 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
     dataHora: a.dataHora,
   });
 
-  const adicionarServico = (dados: NovoServico): void => {
-    setServicos((prev) => [...prev, { id: gerarId(), ...dados }]);
+  const adicionarServico = (dados: NovoServico): Servico => {
+    const novo = { id: gerarId(), ...dados };
+    setServicos((prev) => [...prev, novo]);
+    notificar.servicoSalvo();
+    return novo;
   };
 
   const removerServico = (id: string): Resultado => {
@@ -84,11 +99,15 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
       return falha("Há agendamentos vinculados. Exclua-os antes de remover este item.");
     }
     setServicos((prev) => prev.filter((s) => s.id !== id));
+    notificar.servicoRemovido();
     return { ok: true };
   };
 
-  const adicionarCliente = (dados: NovoCliente): void => {
-    setClientes((prev) => [...prev, { id: gerarId(), ...dados }]);
+  const adicionarCliente = (dados: NovoCliente): Cliente => {
+    const novo = { id: gerarId(), ...dados };
+    setClientes((prev) => [...prev, novo]);
+    notificar.clienteSalvo();
+    return novo;
   };
 
   const removerCliente = (id: string): Resultado => {
@@ -96,6 +115,7 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
       return falha("Há agendamentos vinculados. Exclua-os antes de remover este item.");
     }
     setClientes((prev) => prev.filter((c) => c.id !== id));
+    notificar.clienteRemovido();
     return { ok: true };
   };
 
@@ -105,7 +125,8 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
     if (!clientes.some((c) => c.id === dados.clienteId)) {
       return falha(`Selecione o campo “${rotuloCliente.singular}”.`);
     }
-    if (Number.isNaN(new Date(dados.dataHora).getTime())) return falha("Informe uma data e hora válidas.");
+    const erroDataHora = validarDataHoraAgendamento(dados.dataHora);
+    if (erroDataHora) return falha(erroDataHora);
 
     const frequencia = dados.recorrente ? dados.frequencia : undefined;
     if (dados.recorrente && !frequencia) return falha("Escolha a frequência do horário fixo.");
@@ -115,7 +136,7 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
 
     const ocupados = intervalosOcupados(agendamentos, servicos);
 
-    const duracaoMs = servico.duracaoMinutos * MS_POR_MINUTO;
+    const duracaoMs = duracaoEfetivaMinutos(servico) * MS_POR_MINUTO;
     const serieId = frequencia ? gerarId() : undefined;
     const novos: Agendamento[] = [];
     const puladas: string[] = [];
@@ -175,23 +196,39 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
     if (!alvo) return falha("Agendamento não encontrado.");
     if (alvo.status !== "pendente") return falha("Só é possível editar agendamentos pendentes.");
 
-    const servico = servicos.find((s) => s.id === dados.servicoId);
-    if (!servico) return falha(`Selecione o campo “${rotuloServico.singular}”.`);
+    if (!servicos.some((s) => s.id === dados.servicoId)) return falha(`Selecione o campo “${rotuloServico.singular}”.`);
     if (!clientes.some((c) => c.id === dados.clienteId)) {
       return falha(`Selecione o campo “${rotuloCliente.singular}”.`);
     }
-    if (Number.isNaN(new Date(dados.dataHora).getTime())) return falha("Informe uma data e hora válidas.");
+    const erroDataHora = validarDataHoraAgendamento(dados.dataHora);
+    if (erroDataHora) return falha(erroDataHora);
 
-    // O próprio agendamento não conta como conflito.
-    const inicio = new Date(dados.dataHora).getTime();
-    const fim = inicio + servico.duracaoMinutos * MS_POR_MINUTO;
-    const ocupados = intervalosOcupados(agendamentos, servicos, id);
-    if (!config.permitirSobreposicao && sobrepoe(inicio, fim, ocupados)) {
-      return falha("Já existe um agendamento pendente que ocupa esse horário.");
+    const { recorrencia, ...campos } = dados;
+    const resultado = planejarEdicao({
+      alvo,
+      campos,
+      regra: recorrencia,
+      agendamentos,
+      servicos,
+      permitirSobreposicao: config.permitirSobreposicao,
+      novoId: gerarId,
+    });
+    if (!resultado.ok) return falha(resultado.erro);
+
+    const { atualizado, novas, idsRemovidos, puladas } = resultado.plano;
+    const removidos = new Set(idsRemovidos);
+    setAgendamentos((prev) => [
+      ...prev.filter((a) => !removidos.has(a.id)).map((a) => (a.id === id ? atualizado : a)),
+      ...novas,
+    ]);
+
+    if (recorrencia?.recorrente === true) {
+      notificar.serieAtualizada(1 + novas.length, puladas);
+    } else if (recorrencia?.recorrente === false && idsRemovidos.length > 0) {
+      notificar.recorrenciaRemovida(idsRemovidos.length);
+    } else {
+      notificar.agendamentoEditado(detalhesDe(atualizado));
     }
-
-    setAgendamentos((prev) => prev.map((a) => (a.id === id ? { ...a, ...dados } : a)));
-    notificar.agendamentoEditado(detalhesDe({ ...alvo, ...dados }));
     return { ok: true };
   };
 
@@ -200,6 +237,8 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
     setAgendamentos((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
     if (status === "concluido" && alvo && alvo.status !== "concluido") {
       notificar.agendamentoConcluido(detalhesDe(alvo));
+    } else if (status === "cancelado" && alvo && alvo.status !== "cancelado") {
+      notificar.agendamentoCancelado();
     }
   };
 
@@ -213,12 +252,25 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
         return a.id === alvo.id || proximaPendente ? { ...a, status: "cancelado" } : a;
       });
     });
+    notificar.serieCancelada();
   };
 
   const removerAgendamento = (id: string): void => {
     const alvo = agendamentos.find((a) => a.id === id);
     setAgendamentos((prev) => prev.filter((a) => a.id !== id));
     if (alvo) notificar.agendamentoExcluido(detalhesDe(alvo));
+  };
+
+  const removerAPartirDe = (id: string): number => {
+    const alvo = agendamentos.find((a) => a.id === id);
+    if (!alvo?.serieId) return 0;
+    const idsRemovidos = new Set(agendamentos
+      .filter((a) => a.serieId === alvo.serieId && a.dataHora >= alvo.dataHora)
+      .map((a) => a.id));
+    if (idsRemovidos.size === 0) return 0;
+    setAgendamentos((prev) => prev.filter((a) => !idsRemovidos.has(a.id)));
+    notificar.agendamentosExcluidos(idsRemovidos.size);
+    return idsRemovidos.size;
   };
 
   const removerCancelados = (): Resultado => {
@@ -243,6 +295,8 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
         servicos,
         clientes,
         agendamentos,
+        erroPersistencia: erroServicos ?? erroClientes ?? erroAgendamentos,
+        restaurarDados,
         adicionarServico,
         removerServico,
         adicionarCliente,
@@ -252,6 +306,7 @@ export function AgendaProvider({ children }: { children: ReactNode }) {
         atualizarStatus,
         cancelarAPartirDe,
         removerAgendamento,
+        removerAPartirDe,
         removerCancelados,
       }}
     >

@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types tests/run.mjs",
     "preview": "npx serve out",
     "build:android": "next build && cap sync android",
     "android:add": "cap add android",

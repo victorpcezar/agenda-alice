@@ -3,15 +3,9 @@ export function formatarMoeda(valor: number): string {
 }
 
 export function formatarDataHora(iso: string): string {
-  const data = new Date(iso);
-  if (Number.isNaN(data.getTime())) return iso;
-  return data.toLocaleString("pt-BR", {
-    weekday: "short",
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const data = formatarDataBR(iso);
+  const hora = formatarHora(iso);
+  return data && hora ? `${data} ${hora}` : iso;
 }
 
 export function ehHoje(iso: string): boolean {
@@ -68,9 +62,46 @@ export function paraDataHoraISO(data: string, hora: string): string | null {
 }
 
 export function formatarDataCurta(iso: string): string {
-  const data = new Date(iso);
-  if (Number.isNaN(data.getTime())) return iso;
-  return data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  return formatarDataBR(iso) || iso;
+}
+
+/** Converte uma data ISO em DD/MM/AAAA sem depender da região do navegador. */
+export function formatarDataBR(iso: string): string {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : "";
+}
+
+/** Máscara visual DD/MM/AAAA. */
+export function mascararDataBR(valor: string): string {
+  const digitos = valor.replace(/\D/g, "").slice(0, 8);
+  if (digitos.length <= 2) return digitos;
+  if (digitos.length <= 4) return `${digitos.slice(0, 2)}/${digitos.slice(2)}`;
+  return `${digitos.slice(0, 2)}/${digitos.slice(2, 4)}/${digitos.slice(4)}`;
+}
+
+/** Converte DD/MM/AAAA para AAAA-MM-DD se a data existir. */
+export function dataBRParaISO(valor: string): string {
+  const partes = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(valor);
+  if (!partes) return "";
+  const [, diaTexto, mesTexto, anoTexto] = partes;
+  const dia = Number(diaTexto);
+  const mes = Number(mesTexto);
+  const ano = Number(anoTexto);
+  const valida = new Date(ano, mes - 1, dia);
+  return valida.getFullYear() === ano && valida.getMonth() === mes - 1 && valida.getDate() === dia
+    ? `${anoTexto}-${mesTexto}-${diaTexto}`
+    : "";
+}
+
+/** Máscara visual HH:mm, em relógio de 24 horas. */
+export function mascararHoraBR(valor: string): string {
+  const digitos = valor.replace(/\D/g, "").slice(0, 4);
+  return digitos.length > 2 ? `${digitos.slice(0, 2)}:${digitos.slice(2)}` : digitos;
+}
+
+export function horaBRValida(valor: string): boolean {
+  const partes = /^(\d{2}):(\d{2})$/.exec(valor);
+  return !!partes && Number(partes[1]) <= 23 && Number(partes[2]) <= 59;
 }
 
 /** "2026-11-10T14:30" -> "14:30" (sem depender de fuso horário). */
@@ -105,8 +136,37 @@ export function montarDataHoraISO(dataCampo: string, hora: string): string | nul
   return paraDataHoraISO(isoParaDataBR(dataCampo), hora);
 }
 
-/** Horário de término estimado ("15:30") para um início ISO local e uma duração em minutos. */
-export function horaFinalEstimada(dataHora: string, duracaoMinutos: number): string {
+/** Confirma que o valor interno representa um instante local real e no formato exato esperado. */
+export function ehDataHoraISOValida(valor: string): boolean {
+  const partes = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(valor);
+  return partes !== null && montarDataHoraISO(partes[1], partes[2]) === valor;
+}
+
+/** Verdadeiro quando o horário já passou, incluindo minutos anteriores ao minuto atual. */
+export function ehDataHoraPassada(valor: string, agora = new Date()): boolean {
+  if (!ehDataHoraISOValida(valor)) return false;
+  const instante = new Date(valor);
+  return instante.getTime() < agora.getTime();
+}
+
+/** Mensagem de validação para a regra de negócio de novos agendamentos. */
+export function validarDataHoraAgendamento(valor: string, agora = new Date()): string | null {
+  if (!ehDataHoraISOValida(valor)) return "Informe uma data e hora válidas.";
+  if (ehDataHoraPassada(valor, agora)) return "Escolha um horário futuro. Não é possível agendar no passado.";
+  return null;
+}
+
+/** "60 min", ou "" quando o serviço não tem duração (ausente, zero ou inválida). */
+export function formatarDuracao(minutos: number | undefined): string {
+  return typeof minutos === "number" && Number.isFinite(minutos) && minutos > 0 ? `${minutos} min` : "";
+}
+
+/**
+ * Horário de término estimado ("15:30") para um início ISO local e uma duração em minutos.
+ * Devolve "" quando a duração não existe ou a data é inválida (não há o que estimar).
+ */
+export function horaFinalEstimada(dataHora: string, duracaoMinutos: number | undefined): string {
+  if (formatarDuracao(duracaoMinutos) === "" || duracaoMinutos === undefined) return "";
   const inicio = new Date(dataHora);
   if (Number.isNaN(inicio.getTime())) return "";
   const fim = new Date(inicio.getTime() + duracaoMinutos * 60_000);

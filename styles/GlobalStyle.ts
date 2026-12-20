@@ -10,7 +10,7 @@ export const GlobalStyle = createGlobalStyle`
     margin: 0;
     background: ${({ theme }) => theme.cores.fundo};
     color: ${({ theme }) => theme.cores.tinta};
-    font-family: var(--fonte), "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     font-size: 1rem;
     line-height: 1.5;
     /* Mobile: sem flash cinza ao tocar e sem "puxar para recarregar" acidental no app instalado. */

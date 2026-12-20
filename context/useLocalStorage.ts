@@ -13,9 +13,10 @@ export function useLocalStorage<T>(
   inicial: T,
   validar: (valor: unknown) => valor is T,
   sanitizar?: (valor: unknown) => T | null,
-): readonly [T, Dispatch<SetStateAction<T>>, boolean] {
+): readonly [T, Dispatch<SetStateAction<T>>, boolean, string | null] {
   const [valor, setValor] = useState<T>(inicial);
   const [hidratado, setHidratado] = useState(false);
+  const [erroPersistencia, setErroPersistencia] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -29,22 +30,39 @@ export function useLocalStorage<T>(
           if (recuperado !== null) {
             setValor(recuperado);
           }
+        } else {
+          setErroPersistencia("Os dados salvos têm um formato inválido. Restaure um backup antes de cadastrar novos dados.");
         }
       }
     } catch {
-      // JSON corrompido ou storage indisponível: mantém o valor inicial.
+      setErroPersistencia("Não foi possível ler os dados salvos neste aparelho.");
     }
     setHidratado(true);
   }, [chave, validar, sanitizar]);
 
   useEffect(() => {
+    const sincronizarOutraAba = (event: StorageEvent) => {
+      if (event.key !== chave || event.newValue === null) return;
+      try {
+        const novo: unknown = JSON.parse(event.newValue);
+        if (validar(novo)) setValor(novo);
+      } catch {
+        setErroPersistencia("Outra aba gravou dados inválidos. Exporte um backup antes de continuar.");
+      }
+    };
+    window.addEventListener("storage", sincronizarOutraAba);
+    return () => window.removeEventListener("storage", sincronizarOutraAba);
+  }, [chave, validar]);
+
+  useEffect(() => {
     if (!hidratado) return;
     try {
       window.localStorage.setItem(chave, JSON.stringify(valor));
+      setErroPersistencia(null);
     } catch {
-      // Cota excedida ou modo privado: o app continua funcionando em memória.
+      setErroPersistencia("Não foi possível salvar. Exporte uma cópia dos dados e libere espaço no aparelho.");
     }
   }, [chave, valor, hidratado]);
 
-  return [valor, setValor, hidratado] as const;
+  return [valor, setValor, hidratado, erroPersistencia] as const;
 }

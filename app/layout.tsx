@@ -1,25 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { config } from "@/config/app";
 import { tema } from "@/styles/theme";
 import Providers from "./providers";
-
-// Interface, formulários, preços e listas.
-const fonteCorpo = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--fonte",
-  display: "swap",
-});
-
-// Marca e títulos de página.
-const fonteTitulo = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["600", "700"],
-  variable: "--fonte-titulo",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: config.nomeNegocio,
@@ -47,7 +30,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${fonteCorpo.variable} ${fonteTitulo.variable}`}>
+    <html lang="pt-BR" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("agenda.menu-lateral-recolhido")==="true"){document.documentElement.dataset.menuCompact="true"}}catch{}` }} />
+      </head>
       <body>
         <Providers>{children}</Providers>
       </body>
