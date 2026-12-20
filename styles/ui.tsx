@@ -1,20 +1,19 @@
 import { m } from "framer-motion";
 import type { ReactNode } from "react";
 import styled, { css } from "styled-components";
-import { TRANSICAO } from "@/styles/movimento";
 import type { StatusAgendamento } from "@/lib/tipos";
 
 const MOBILE = "@media (max-width: 767px)";
 const DESKTOP = "@media (min-width: 768px)";
 
 export const Pagina = styled.main`
-  max-width: 960px;
+  max-width: 1100px;
   margin: 0 auto;
   padding: 32px max(24px, env(safe-area-inset-right, 0px)) calc(72px + env(safe-area-inset-bottom, 0px))
     max(24px, env(safe-area-inset-left, 0px));
 
   ${MOBILE} {
-    padding: 24px max(16px, env(safe-area-inset-right, 0px)) calc(56px + env(safe-area-inset-bottom, 0px))
+    padding: 24px max(16px, env(safe-area-inset-right, 0px)) calc(112px + env(safe-area-inset-bottom, 0px))
       max(16px, env(safe-area-inset-left, 0px));
   }
 `;
@@ -32,6 +31,7 @@ export const Titulo = styled.h1`
 export const Descricao = styled.p`
   margin: 0 0 28px;
   max-width: 60ch;
+  font-size: 1rem;
   color: ${({ theme }) => theme.cores.tintaSuave};
 `;
 
@@ -52,8 +52,8 @@ export const Painel = styled.section<{ $destaque?: boolean }>`
   padding: 24px;
   background: ${({ theme }) => theme.cores.superficie};
   border: 1px solid ${({ $destaque, theme }) => ($destaque ? theme.cores.primaria : theme.cores.linha)};
-  border-radius: ${({ theme }) => theme.raios.lg};
-  box-shadow: ${({ theme }) => theme.sombras.cartao};
+  border-radius: 8px;
+  box-shadow: none;
 
   ${MOBILE} {
     padding: 20px 16px;
@@ -105,7 +105,7 @@ export const Atalhos = styled.div`
 `;
 
 /** Chip de atalho (Hoje, Amanhã, 09:00…). Preenche o campo; nunca envia o formulário. */
-export const Atalho = styled(m.button).attrs({ whileTap: { scale: 0.96 } })<{ $ativo?: boolean; $ocupado?: boolean }>`
+export const Atalho = styled(m.button)<{ $ativo?: boolean; $ocupado?: boolean }>`
   flex: none;
   min-height: 32px;
   padding: 0 10px;
@@ -261,7 +261,7 @@ export const BannerEdicao = styled.div`
 export const Campo = styled.label`
   display: grid;
   gap: 6px;
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-weight: 600;
   color: ${({ theme }) => theme.cores.tinta};
 `;
@@ -270,7 +270,7 @@ const controle = css`
   /* Largura da célula (não a intrínseca do <input>): evita transbordar colunas estreitas da grade. */
   width: 100%;
   min-width: 0;
-  min-height: 44px;
+  min-height: 48px;
   padding: 10px 14px;
   font: inherit;
   font-weight: 400;
@@ -278,7 +278,7 @@ const controle = css`
   color: ${({ theme }) => theme.cores.tinta};
   background: ${({ theme }) => theme.cores.superficie};
   border: 1px solid ${({ theme }) => theme.cores.linha};
-  border-radius: ${({ theme }) => theme.raios.md};
+  border-radius: 6px;
   transition:
     border-color ${({ theme }) => theme.movimento.estado},
     box-shadow ${({ theme }) => theme.movimento.estado};
@@ -315,8 +315,10 @@ const controle = css`
   }
 `;
 
-export const Input = styled.input`
+export const Input = styled.input<{ $erro?: boolean }>`
   ${controle}
+  border-color: ${({ $erro, theme }) => ($erro ? theme.cores.perigo : theme.cores.linha)};
+  ${({ $erro, theme }) => $erro && `box-shadow: 0 0 0 1px ${theme.cores.perigo};`}
 `;
 
 export const Select = styled.select`
@@ -334,19 +336,18 @@ export const Select = styled.select`
 
 type Variante = "primario" | "perigo" | "perigoForte" | "neutro";
 
-export const Botao = styled(m.button).attrs({ whileTap: { scale: 0.97 } })<{
+export const Botao = styled(m.button)<{
   $variante?: Variante;
   $pequeno?: boolean;
 }>`
-  min-height: ${({ $pequeno }) => ($pequeno ? "36px" : "44px")};
+  min-height: 48px;
   padding: 0 ${({ $pequeno }) => ($pequeno ? "14px" : "22px")};
   font: inherit;
-  font-size: ${({ $pequeno }) => ($pequeno ? "0.875rem" : "1rem")};
+  font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
-  border-radius: ${({ $variante = "primario", theme }) =>
-    $variante === "perigo" ? theme.raios.md : theme.raios.pilula};
+  border-radius: 8px;
   transition:
     background-color ${({ theme }) => theme.movimento.estado},
     border-color ${({ theme }) => theme.movimento.estado},
@@ -394,8 +395,8 @@ export const Botao = styled(m.button).attrs({ whileTap: { scale: 0.97 } })<{
 export const Mensagem = styled.p<{ $tipo: "erro" | "info" }>`
   margin: 12px 0 0;
   padding: 10px 14px;
-  font-size: 0.9rem;
-  border-radius: ${({ theme }) => theme.raios.md};
+  font-size: 1rem;
+  border-radius: 6px;
   background: ${({ $tipo, theme }) => ($tipo === "erro" ? theme.cores.perigoFundo : theme.cores.primariaFundo)};
   color: ${({ $tipo, theme }) => ($tipo === "erro" ? theme.cores.sobrePerigoFundo : theme.cores.sobrePrimariaFundo)};
 `;
@@ -403,7 +404,7 @@ export const Mensagem = styled.p<{ $tipo: "erro" | "info" }>`
 export const Lista = styled.ul`
   position: relative;
   display: grid;
-  gap: 12px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -415,15 +416,11 @@ export const ItemLista = styled(m.li)`
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 20px;
-  background: ${({ theme }) => theme.cores.superficie};
-  border: 1px solid ${({ theme }) => theme.cores.linha};
-  border-radius: ${({ theme }) => theme.raios.lg};
-  transition: border-color ${({ theme }) => theme.movimento.cartao};
-
-  &:hover {
-    border-color: ${({ theme }) => theme.cores.destaque};
-  }
+  padding: 16px 4px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid ${({ theme }) => theme.cores.linha};
+  border-radius: 0;
 `;
 
 export const Info = styled.div`
@@ -438,7 +435,7 @@ export const Destaque = styled.strong`
 `;
 
 export const Suave = styled.span`
-  font-size: 0.875rem;
+  font-size: 1rem;
   color: ${({ theme }) => theme.cores.tintaSuave};
 `;
 
@@ -450,12 +447,16 @@ export const Acoes = styled.div`
 `;
 
 export const Vazio = styled(m.div)`
-  padding: 28px 24px;
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  padding: 20px 0;
   text-align: center;
   color: ${({ theme }) => theme.cores.tintaSuave};
-  background: ${({ theme }) => theme.cores.superficieSuave};
-  border: 1.5px dashed ${({ theme }) => theme.cores.destaque};
-  border-radius: ${({ theme }) => theme.raios.lg};
+  background: transparent;
+  border: 0;
+  border-top: 1px solid ${({ theme }) => theme.cores.linha};
+  border-radius: 0;
 
   a {
     font-weight: 600;
@@ -491,17 +492,17 @@ export const Filtros = styled.div`
   gap: 8px;
 `;
 
-const BotaoAba = styled(m.button).attrs({ whileTap: { scale: 0.97 } })<{ $ativa: boolean }>`
+const BotaoAba = styled(m.button)<{ $ativa: boolean }>`
   position: relative;
-  min-height: 36px;
+  min-height: 48px;
   padding: 0 16px;
   font: inherit;
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  border-radius: ${({ theme }) => theme.raios.pilula};
+  border-radius: 8px;
   border: 1px solid ${({ $ativa, theme }) => ($ativa ? theme.cores.primaria : theme.cores.linha)};
-  background: ${({ $ativa, theme }) => ($ativa ? "transparent" : theme.cores.superficie)};
+  background: ${({ $ativa, theme }) => ($ativa ? theme.cores.primaria : theme.cores.superficie)};
   color: ${({ $ativa, theme }) => ($ativa ? "#fff" : theme.cores.tintaSuave)};
   transition:
     background-color ${({ theme }) => theme.movimento.estado},
@@ -509,26 +510,16 @@ const BotaoAba = styled(m.button).attrs({ whileTap: { scale: 0.97 } })<{ $ativa:
     color ${({ theme }) => theme.movimento.estado};
 
   &:hover {
-    background: ${({ $ativa, theme }) => ($ativa ? "transparent" : theme.cores.superficieSuave)};
+    background: ${({ $ativa, theme }) => ($ativa ? theme.cores.primariaHover : theme.cores.superficieSuave)};
   }
 
   @media (pointer: coarse) {
-    min-height: 44px;
+    min-height: 48px;
   }
-`;
-
-/** Fundo do filtro ativo: desliza de uma aba para outra (layoutId compartilhado). */
-const FundoAba = styled(m.span)`
-  position: absolute;
-  inset: -1px;
-  z-index: 0;
-  border-radius: ${({ theme }) => theme.raios.pilula};
-  background: ${({ theme }) => theme.cores.primaria};
 `;
 
 const RotuloAba = styled.span`
   position: relative;
-  z-index: 1;
 `;
 
 interface AbaProps {
@@ -540,7 +531,6 @@ interface AbaProps {
 export function Aba({ ativa, onClick, children }: AbaProps) {
   return (
     <BotaoAba type="button" $ativa={ativa} aria-pressed={ativa} onClick={onClick}>
-      {ativa && <FundoAba layoutId="filtro-ativo" transition={TRANSICAO.cartao} />}
       <RotuloAba>{children}</RotuloAba>
     </BotaoAba>
   );
@@ -574,22 +564,16 @@ const ROTULOS_STATUS: Record<StatusAgendamento, string> = {
 };
 
 const StyledSelo = styled.span<{ $status: StatusAgendamento }>`
-  padding: 3px 12px;
-  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 2px 10px;
+  font-size: 1rem;
   font-weight: 600;
-  border-radius: ${({ theme }) => theme.raios.pilula};
-  background: ${({ $status, theme }) =>
-    $status === "pendente"
-      ? theme.cores.primariaFundo
-      : $status === "concluido"
-        ? theme.cores.sucessoFundo
-        : theme.cores.superficieSuave};
-  color: ${({ $status, theme }) =>
-    $status === "pendente"
-      ? theme.cores.sobrePrimariaFundo
-      : $status === "concluido"
-        ? theme.cores.sucesso
-        : theme.cores.tintaSuave};
+  border: 1px solid ${({ theme }) => theme.cores.linha};
+  border-radius: 6px;
+  background: ${({ theme }) => theme.cores.superficie};
+  color: ${({ $status, theme }) => ($status === "cancelado" ? theme.cores.tintaSuave : theme.cores.tinta)};
 `;
 
 export function Selo({ status }: { status: StatusAgendamento }) {
@@ -601,7 +585,7 @@ export const CampoCheck = styled.label`
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 44px;
+  min-height: 48px;
   font-weight: 600;
   cursor: pointer;
 

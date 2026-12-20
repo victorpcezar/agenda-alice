@@ -8,38 +8,22 @@ const MOBILE = "@media (max-width: 767px)";
 export const Cartao = styled(m.li)<{ $status: StatusAgendamento; $editando?: boolean }>`
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px 20px;
-  background: ${({ theme }) => theme.cores.superficie};
-  border: 1px solid ${({ theme }) => theme.cores.linha};
-  border-left: 3px solid
-    ${({ $status, theme }) =>
-      $status === "pendente"
-        ? theme.cores.destaque
-        : $status === "concluido"
-          ? theme.cores.sucesso
-          : theme.cores.linha};
-  border-radius: ${({ theme }) => theme.raios.lg};
-  transition: border-color ${({ theme }) => theme.movimento.cartao};
+  gap: 10px;
+  padding: 14px 4px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid ${({ theme }) => theme.cores.linha};
+  border-radius: 0;
 
   /* Card que está sendo editado no formulário. */
   ${({ $editando, theme }) =>
     $editando &&
     `
-    border-top-color: ${theme.cores.primaria};
-    border-right-color: ${theme.cores.primaria};
-    border-bottom-color: ${theme.cores.primaria};
-    box-shadow: ${theme.sombras.foco};
+    background: ${theme.cores.superficieSuave};
   `}
 
-  &:hover {
-    border-top-color: ${({ theme }) => theme.cores.destaque};
-    border-right-color: ${({ theme }) => theme.cores.destaque};
-    border-bottom-color: ${({ theme }) => theme.cores.destaque};
-  }
-
   ${MOBILE} {
-    padding: 14px 16px;
+    padding: 14px 2px;
   }
 `;
 
@@ -74,7 +58,7 @@ export const NomeCliente = styled.strong<{ $apagado: boolean }>`
 `;
 
 export const Detalhe = styled.span`
-  font-size: 0.875rem;
+  font-size: 1rem;
   color: ${({ theme }) => theme.cores.tintaSuave};
 `;
 
@@ -93,8 +77,8 @@ export const Rodape = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid ${({ theme }) => theme.cores.linha};
+  padding-top: 4px;
+  border-top: 0;
 `;
 
 export const Sinais = styled.div`
@@ -137,42 +121,98 @@ export const Acoes = styled.div`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
 
   ${MOBILE} {
     width: 100%;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
   }
 `;
 
-/** Ações de rotina (Concluir e Editar): juntas, longe das destrutivas; dividem a largura no mobile. */
+export const MenuOpcoes = styled.details`
+  position: relative;
+`;
+
+export const ResumoMenu = styled.summary`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 14px;
+  color: ${({ theme }) => theme.cores.tinta};
+  background: ${({ theme }) => theme.cores.superficie};
+  border: 1px solid ${({ theme }) => theme.cores.linha};
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+
+  &::-webkit-details-marker { display: none; }
+  &::after { content: "⌄"; margin-left: 8px; }
+  &:focus-visible { outline: 3px solid ${({ theme }) => theme.cores.destaque}; outline-offset: 2px; }
+`;
+
+export const ConteudoMenu = styled.div`
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  right: 0;
+  display: grid;
+  min-width: 210px;
+  padding: 6px;
+  background: ${({ theme }) => theme.cores.superficie};
+  border: 1px solid ${({ theme }) => theme.cores.linha};
+  border-radius: 8px;
+
+  ${MOBILE} { right: auto; left: 0; }
+`;
+
+export const AcaoMenu = styled.button<{ $perigo?: boolean }>`
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  color: ${({ $perigo, theme }) => ($perigo ? theme.cores.sobrePerigoFundo : theme.cores.tinta)};
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover { background: ${({ theme }) => theme.cores.superficieSuave}; }
+`;
+
+/** Ações diretas com área de toque confortável. */
 export const AcaoPrincipal = styled.div`
   display: flex;
   gap: 8px;
 
   ${MOBILE} {
     & > button {
-      flex: 1;
+      flex: 0 1 auto;
     }
   }
 `;
 
-/** Ações destrutivas, separadas da principal por divisória e espaço extra (evita toque errado). */
+/** Ações secundárias da linha. */
 export const GrupoDestrutivo = styled.div<{ $separado: boolean }>`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding-left: ${({ $separado }) => ($separado ? "16px" : "0")};
-  border-left: ${({ $separado, theme }) => ($separado ? `1px solid ${theme.cores.linha}` : "none")};
+  padding-left: ${({ $separado }) => ($separado ? "8px" : "0")};
+  border-left: 0;
 
   ${MOBILE} {
     padding-left: 0;
     border-left: none;
-    padding-top: ${({ $separado }) => ($separado ? "12px" : "0")};
-    border-top: ${({ $separado, theme }) => ($separado ? `1px solid ${theme.cores.linha}` : "none")};
+    padding-top: 0;
+    border-top: 0;
 
     & > button {
       flex: 1 1 auto;

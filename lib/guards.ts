@@ -13,7 +13,7 @@ export function ehServico(v: unknown): v is Servico {
     typeof v.id === "string" &&
     typeof v.nome === "string" &&
     typeof v.preco === "number" &&
-    typeof v.duracaoMinutos === "number"
+    (v.duracaoMinutos === undefined || typeof v.duracaoMinutos === "number")
   );
 }
 
@@ -22,7 +22,7 @@ export function ehCliente(v: unknown): v is Cliente {
     ehObjeto(v) &&
     typeof v.id === "string" &&
     typeof v.nome === "string" &&
-    typeof v.telefone === "string"
+    (v.telefone === undefined || typeof v.telefone === "string")
   );
 }
 
@@ -46,21 +46,7 @@ function listaDe<T>(guarda: (v: unknown) => v is T) {
   return (v: unknown): v is T[] => Array.isArray(v) && v.every(guarda);
 }
 
-/**
- * Filtra os itens válidos de uma lista persistida.
- * Garante resiliência: se um item estiver corrompido, os demais são preservados.
- */
-export function sanitizarLista<T>(v: unknown, guarda: (item: unknown) => item is T): T[] | null {
-  if (!Array.isArray(v)) return null;
-  return v.filter(guarda);
-}
-
 // Definidos no escopo do módulo para manter a identidade estável entre renders.
 export const ehListaServicos = listaDe(ehServico);
 export const ehListaClientes = listaDe(ehCliente);
 export const ehListaAgendamentos = listaDe(ehAgendamento);
-
-export const sanitizarServicos = (v: unknown): Servico[] | null => sanitizarLista(v, ehServico);
-export const sanitizarClientes = (v: unknown): Cliente[] | null => sanitizarLista(v, ehCliente);
-export const sanitizarAgendamentos = (v: unknown): Agendamento[] | null => sanitizarLista(v, ehAgendamento);
-

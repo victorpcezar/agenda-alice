@@ -1,11 +1,19 @@
+import { config } from "@/config/app";
 import type { Agendamento, Servico } from "@/lib/tipos";
+import { sobrepoe, type Intervalo } from "@/lib/intervalo";
+export { sobrepoe } from "@/lib/intervalo";
 
 export const MS_POR_MINUTO = 60_000;
 
-export interface Intervalo {
-  inicio: number;
-  fim: number;
+/** Duração usada nos conflitos: a do serviço, se válida; senão `config.duracaoPadraoMinutos`. */
+export function duracaoEfetivaMinutos(servico: Pick<Servico, "duracaoMinutos">): number {
+  const duracao = servico.duracaoMinutos;
+  return typeof duracao === "number" && Number.isFinite(duracao) && duracao > 0
+    ? duracao
+    : config.duracaoPadraoMinutos;
 }
+
+export type { Intervalo } from "@/lib/intervalo";
 
 /**
  * Intervalos ocupados por agendamentos pendentes.
@@ -21,13 +29,8 @@ export function intervalosOcupados(
     const servico = servicos.find((s) => s.id === a.servicoId);
     if (!servico) return [];
     const inicio = new Date(a.dataHora).getTime();
-    return [{ inicio, fim: inicio + servico.duracaoMinutos * MS_POR_MINUTO }];
+    return [{ inicio, fim: inicio + duracaoEfetivaMinutos(servico) * MS_POR_MINUTO }];
   });
-}
-
-/** Verdadeiro se [inicio, fim) invade algum intervalo ocupado (encostar na borda não conta). */
-export function sobrepoe(inicio: number, fim: number, ocupados: readonly Intervalo[]): boolean {
-  return ocupados.some((o) => inicio < o.fim && o.inicio < fim);
 }
 
 /**

@@ -14,6 +14,10 @@ interface ConfigApp {
   prefixoStorage: string;
   /** false = um único profissional: dois agendamentos pendentes não podem ocupar o mesmo horário. */
   permitirSobreposicao: boolean;
+  /**
+   * Tempo (min) usado para serviços legados sem duração cadastrada.
+   */
+  duracaoPadraoMinutos: number;
   /** Atalhos de horário ("HH:MM") exibidos abaixo do campo Hora do formulário de agendamento. */
   horariosRapidos: string[];
   rotulos: {
@@ -31,7 +35,7 @@ interface ConfigApp {
  * Exemplo para manicure:
  *   nomeNegocio: "Studio da Ana"
  *   servico.exemplo: "Esmaltação em gel"
- *   servicosIniciais: [{ id: "srv-1", nome: "Mão", preco: 35, duracaoMinutos: 45 }, ...]
+ *   servicosIniciais: [{ id: "srv-1", nome: "Mão", preco: 35 }, ...]
  *
  * Exemplo para clínica: cliente -> { singular: "Paciente", plural: "Pacientes", ... }
  */
@@ -40,14 +44,15 @@ export const config: ConfigApp = {
   descricao: "Agendamentos, clientes e serviços.",
   prefixoStorage: "agenda",
   permitirSobreposicao: false,
+  duracaoPadraoMinutos: 60,
   horariosRapidos: ["09:00", "10:00", "14:00", "15:00", "16:00", "17:00"],
   rotulos: {
     agenda: "Agenda",
-    cliente: { singular: "Cliente", plural: "Clientes", exemplo: "Maria Souza" },
+    cliente: { singular: "Cliente", plural: "Clientes", exemplo: "Maria Eduarda Gonçalves de Oliveira" },
     servico: { singular: "Serviço", plural: "Serviços", exemplo: "Atendimento completo" },
   },
   servicosIniciais: [
-    { id: "srv-exemplo-1", nome: "Atendimento rápido", preco: 40, duracaoMinutos: 30 },
-    { id: "srv-exemplo-2", nome: "Atendimento completo", preco: 80, duracaoMinutos: 60 },
+    { id: "srv-exemplo-1", nome: "Manicure clássica com esmaltação", preco: 75, duracaoMinutos: 60 },
+    { id: "srv-exemplo-2", nome: "Alongamento em gel e acabamento", preco: 220, duracaoMinutos: 150 },
   ],
 };

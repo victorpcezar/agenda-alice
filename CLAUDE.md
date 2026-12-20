@@ -33,7 +33,7 @@ divergência interna, pergunte antes de decidir.
     config/app.ts              ponto único de adaptação do negócio (nome, rótulos, serviços iniciais)
     context/                   AgendaProvider.tsx (estado e regras de negócio) e useLocalStorage.ts (persistência)
     lib/                       tudo que não é tela nem estado: tipos.ts (modelos de dados), funções puras
-                               (format, guards, id, recorrencia, agrupamento, busca, conflitos, ordenacao, notificacoes) e registry.tsx
+                               (format, guards, id, recorrencia, serie, agrupamento, busca, conflitos, ordenacao, notificacoes) e registry.tsx
     styles/                    theme, GlobalStyle, movimento e componentes de UI compartilhados (ui.tsx)
 
 - Regras de negócio e mutações de estado ficam no **contexto**; páginas só consomem `useAgenda()`.
@@ -53,9 +53,15 @@ divergência interna, pergunte antes de decidir.
   `styled(m.li)` etc. `MotionConfig reducedMotion="user"` já respeita "reduzir movimento".
   Nunca use `transform: none !important` no CSS global: quebra o Framer Motion e os toasts.
 - **Edição de agendamento:** acontece no formulário principal da Agenda (`editandoId` na página; ação
-  `editarAgendamento` no `AgendaProvider`). Só agendamentos pendentes, uma ocorrência por vez (a série continua
-  ligada). A regra de conflito vive em `lib/conflitos.ts` e é compartilhada por `agendar` e `editarAgendamento`
-  (na edição o próprio id é ignorado). Atalhos de horário ficam em `config.horariosRapidos`.
+  `editarAgendamento` no `AgendaProvider`). Só agendamentos pendentes. Cliente, serviço, data/hora e recorrência são
+  editáveis. A página só envia uma nova `RegraRecorrencia` se o usuário a alterou; o cálculo (o que sai, o que
+  entra, conflitos) é puro e vive em `lib/serie.ts` (`planejarEdicao`): as ocorrências futuras **pendentes** da série
+  são substituídas, nunca duplicadas, e histórico (concluídos, cancelados, passado) não é tocado. A regra de conflito
+  vive em `lib/conflitos.ts`. Atalhos de horário ficam em `config.horariosRapidos`.
+- **Campos opcionais e retrocompatibilidade:** `Cliente.telefone` e `Servico.duracaoMinutos` são opcionais; os
+  guards aceitam dados antigos (com o campo) e novos (sem). Nunca exiba `duracaoMinutos` direto: use
+  `formatarDuracao` (vazio se ausente) e, para conflitos, `duracaoEfetivaMinutos` (cai em
+  `config.duracaoPadraoMinutos`). Telefone ausente: não renderize nada (não há botão de contato).
 - **Data e hora do formulário:** usam `<input type="date">` e `<input type="time">` nativos. O estado da tela guarda
   a data como `AAAA-MM-DD`; `montarDataHoraISO` (lib/format) só reordena texto e valida, gerando o `dataHora`
   interno (`AAAA-MM-DDTHH:MM`, formato salvo no localStorage). Nunca converta data com `new Date("AAAA-MM-DD")` nem

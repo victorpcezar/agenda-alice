@@ -7,6 +7,10 @@ Next.js (App Router) + TypeScript estrito + styled-components. Dados salvos no `
     pnpm install
     pnpm run dev
 
+## Testes automatizados
+
+Execute `pnpm test` para validar datas e horas, impedir agendamentos no passado, conferir limites de conflito e testar recorrências. A suíte usa o executor nativo do Node e requer Node 22.6 ou superior.
+
 ## Adaptar para outro negócio
 
 Edite **apenas `config/app.ts`**:
@@ -35,3 +39,9 @@ Ao marcar "Horário fixo (repetir)", o app cria uma série de agendamentos indep
 cancelado sozinho; "Cancelar daqui em diante" cancela o atual e os próximos pendentes da série.
 Datas que conflitam com outro agendamento pendente são puladas e listadas no aviso.
 Mensal mantém o dia do mês (31/01 vira 28/02 em fevereiro). A lógica de datas está em `lib/recorrencia.ts`.
+
+## Dados e relatórios
+
+A tela `/dados` resume os atendimentos concluídos e os valores pendentes do mês, além de exportar e restaurar um backup JSON. Para transferir os dados, exporte o arquivo e restaure-o no outro aparelho. Alterações em outra aba do mesmo navegador são sincronizadas automaticamente; não há sincronização automática entre aparelhos.
+
+Serviços novos incluem duração em minutos (5 a 480), usada para bloquear conflitos de agenda. Serviços antigos sem duração mantêm o padrão configurado.

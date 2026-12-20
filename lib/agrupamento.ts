@@ -55,11 +55,7 @@ export function rotuloDia(chave: string, hoje: Date = new Date()): RotuloDia {
   const diferenca = Math.round((dia.getTime() - inicioDeHoje.getTime()) / 86_400_000);
 
   const referencia = diferenca === 0 ? "Hoje" : diferenca === 1 ? "Amanhã" : diferenca === -1 ? "Ontem" : null;
-  const data = dia.toLocaleDateString("pt-BR", {
-    weekday: "short",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
+  const diasDaSemana = ["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."];
+  const data = `${diasDaSemana[dia.getDay()]}, ${String(dia.getDate()).padStart(2, "0")}/${String(dia.getMonth() + 1).padStart(2, "0")}/${dia.getFullYear()}`;
   return { referencia, data };
 }
