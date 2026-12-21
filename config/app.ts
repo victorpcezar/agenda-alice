@@ -45,14 +45,36 @@ export const config: ConfigApp = {
   prefixoStorage: "agenda",
   permitirSobreposicao: false,
   duracaoPadraoMinutos: 60,
-  horariosRapidos: ["09:00", "10:00", "14:00", "15:00", "16:00", "17:00"],
+  horariosRapidos: Array.from(
+    { length: 23 },
+    (_, i) =>
+      String(8 + Math.floor(i / 2)).padStart(2, "0") + (i % 2 ? ":30" : ":00"),
+  ),
   rotulos: {
     agenda: "Agenda",
-    cliente: { singular: "Cliente", plural: "Clientes", exemplo: "Maria Eduarda Gonçalves de Oliveira" },
-    servico: { singular: "Serviço", plural: "Serviços", exemplo: "Atendimento completo" },
+    cliente: {
+      singular: "Cliente",
+      plural: "Clientes",
+      exemplo: "Maria Eduarda Gonçalves de Oliveira",
+    },
+    servico: {
+      singular: "Serviço",
+      plural: "Serviços",
+      exemplo: "Atendimento completo",
+    },
   },
   servicosIniciais: [
-    { id: "srv-exemplo-1", nome: "Manicure clássica com esmaltação", preco: 75, duracaoMinutos: 60 },
-    { id: "srv-exemplo-2", nome: "Alongamento em gel e acabamento", preco: 220, duracaoMinutos: 150 },
+    {
+      id: "srv-exemplo-1",
+      nome: "Manicure clássica com esmaltação",
+      preco: 75,
+      duracaoMinutos: 60,
+    },
+    {
+      id: "srv-exemplo-2",
+      nome: "Alongamento em gel e acabamento",
+      preco: 220,
+      duracaoMinutos: 150,
+    },
   ],
 };

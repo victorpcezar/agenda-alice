@@ -21,16 +21,24 @@ Edite **apenas `config/app.ts`**:
 - `permitirSobreposicao`: `false` para um único profissional (bloqueia horários conflitantes).
 - `prefixoStorage`: mude para cada novo negócio, para não misturar dados no mesmo navegador.
 
-Cores e raios ficam em `styles/theme.ts`.
+Cores e raios ficam em `styles/foundation/theme.ts`.
 
 ## Estrutura
 
     app/                       páginas: / (agenda), /clientes, /servicos
-    components/                cabeçalho, notificações e componentes da tela de agenda (components/agenda/)
+    components/layout/         navegação e cabeçalho
+    components/agenda/         filtros, busca, formulário e itens de agenda
+    components/feedback/       confirmação e notificações
+    components/providers/      providers de estado visual e styled-components
+    components/pwa/            integração com service worker
     config/app.ts              configuração do negócio
     context/                   AgendaProvider (estado e regras) e useLocalStorage (persistência segura para SSR)
     lib/                       tipos (tipos.ts), formatação, validação (guards) e utilitários
-    styles/                    tema, estilos globais, movimento e componentes de UI
+    styles/components/         estilos dos componentes, sempre em arquivos separados
+    styles/foundation/         tema, tipagem do tema e estilos globais
+    styles/primitives/         elementos visuais compartilhados
+    styles/pages/              estilos específicos de páginas
+    styles/animations/         tokens de movimento
 
 ## Horários fixos (recorrência)
 

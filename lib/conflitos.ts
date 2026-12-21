@@ -1,4 +1,5 @@
 import { config } from "@/config/app";
+import { indexarPorId } from "@/lib/indice";
 import type { Agendamento, Servico } from "@/lib/tipos";
 import { sobrepoe, type Intervalo } from "@/lib/intervalo";
 export { sobrepoe } from "@/lib/intervalo";
@@ -6,7 +7,9 @@ export { sobrepoe } from "@/lib/intervalo";
 export const MS_POR_MINUTO = 60_000;
 
 /** Duração usada nos conflitos: a do serviço, se válida; senão `config.duracaoPadraoMinutos`. */
-export function duracaoEfetivaMinutos(servico: Pick<Servico, "duracaoMinutos">): number {
+export function duracaoEfetivaMinutos(
+  servico: Pick<Servico, "duracaoMinutos">,
+): number {
   const duracao = servico.duracaoMinutos;
   return typeof duracao === "number" && Number.isFinite(duracao) && duracao > 0
     ? duracao
@@ -24,12 +27,15 @@ export function intervalosOcupados(
   servicos: readonly Servico[],
   ignorarId?: string,
 ): Intervalo[] {
+  const servicoPorId = indexarPorId(servicos);
   return agendamentos.flatMap((a): Intervalo[] => {
     if (a.id === ignorarId || a.status !== "pendente") return [];
-    const servico = servicos.find((s) => s.id === a.servicoId);
+    const servico = servicoPorId.get(a.servicoId);
     if (!servico) return [];
     const inicio = new Date(a.dataHora).getTime();
-    return [{ inicio, fim: inicio + duracaoEfetivaMinutos(servico) * MS_POR_MINUTO }];
+    return [
+      { inicio, fim: inicio + duracaoEfetivaMinutos(servico) * MS_POR_MINUTO },
+    ];
   });
 }
 
@@ -48,7 +54,8 @@ export function horariosOcupados(
   for (const horario of horarios) {
     const inicio = new Date(`${dataCampo}T${horario}`).getTime();
     if (Number.isNaN(inicio)) continue;
-    if (sobrepoe(inicio, inicio + duracaoMinutos * MS_POR_MINUTO, ocupados)) resultado.add(horario);
+    if (sobrepoe(inicio, inicio + duracaoMinutos * MS_POR_MINUTO, ocupados))
+      resultado.add(horario);
   }
   return resultado;
 }

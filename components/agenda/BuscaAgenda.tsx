@@ -2,8 +2,8 @@
 
 import { config } from "@/config/app";
 import { mascararData } from "@/lib/format";
-import { Botao, Campo, Input } from "@/styles/ui";
-import { Ajuda, Busca } from "./BuscaAgenda.styles";
+import { Botao, Campo, Input } from "@/styles/primitives/ui";
+import { Ajuda, Busca } from "@/styles/components/agenda/BuscaAgenda.styles";
 
 export interface BuscaAgendaProps {
   busca: string;
@@ -53,10 +53,17 @@ export default function BuscaAgenda({
           aria-invalid={dataInvalida}
         />
       </Campo>
-      <Botao type="button" $variante="neutro" onClick={onLimpar} disabled={!filtrosAtivos}>
+      <Botao
+        type="button"
+        $variante="neutro"
+        onClick={onLimpar}
+        disabled={!filtrosAtivos}
+      >
         Limpar
       </Botao>
-      {dataInvalida && <Ajuda role="alert">Use uma data válida, como 10/11/2026.</Ajuda>}
+      {dataInvalida && (
+        <Ajuda role="alert">Use uma data válida, como 10/11/2026.</Ajuda>
+      )}
     </Busca>
   );
 }

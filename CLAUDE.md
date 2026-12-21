@@ -14,10 +14,10 @@ divergência interna, pergunte antes de decidir.
 - **Next.js 15** (App Router) + **React 19** + **TypeScript** com `"strict": true`.
 - **framer-motion v12**, **sonner** (toasts) e **Capacitor 8** (Android). Detalhes em "Movimento, toasts e Android".
 - **styled-components v6** para todo estilo. Sem CSS Modules, Tailwind ou CSS inline além do necessário.
-  - Cores, raios e demais valores de design vivem no tema (`styles/theme.ts`) e são lidos via `theme`.
+  - Cores, raios e demais valores de design vivem no tema (`styles/foundation/theme.ts`) e são lidos via `theme`.
     Não escreva hex solto em componentes; se faltar token, crie-o no tema.
   - Props de estilo transitórias usam o prefixo `$` (ex.: `$ativo`, `$variante`).
-  - Tipagem do tema: `styles/styled.d.ts` estende `DefaultTheme` a partir de `typeof tema`.
+  - Tipagem do tema: `styles/foundation/styled.d.ts` estende `DefaultTheme` a partir de `typeof tema`.
 - **Proibido `any`** (incluindo `as any`, `@ts-ignore` e `@ts-expect-error` sem justificativa). Use `unknown` + type
   guards (padrão em `lib/guards.ts`) ou tipos explícitos.
 - Gerenciador de pacotes: **pnpm** (`pnpm install`, `pnpm run dev`, `pnpm run build`).
@@ -27,19 +27,25 @@ divergência interna, pergunte antes de decidir.
 ## Arquitetura (respeitar)
 
     app/                       rotas: / (Agenda), /clientes, /servicos; layout.tsx e providers.tsx
-    components/                componentes globais, planos: Cabecalho, Notificacoes, ProvedorMovimento,
-                               RegistrarServiceWorker (cada um com seu .styles.ts quando tiver estilo)
-    components/agenda/         ItemAgendamento, GrupoDia e BuscaAgenda (só apresentação; a página injeta callbacks)
+    components/layout/         estrutura de navegação e cabeçalho
+    components/agenda/         filtros, busca, formulário e apresentação dos agendamentos
+    components/feedback/       modais de confirmação e notificações
+    components/providers/      providers de React e integração com styled-components
+    components/pwa/            registro do service worker
+    styles/components/         estilos de componentes, separados dos arquivos de componente
+    styles/foundation/         tema, tipagem do tema e estilos globais
+    styles/primitives/         primitives visuais compartilhadas (ui.tsx)
+    styles/pages/              estilos específicos de páginas
+    styles/animations/         tokens de animação
     config/app.ts              ponto único de adaptação do negócio (nome, rótulos, serviços iniciais)
     context/                   AgendaProvider.tsx (estado e regras de negócio) e useLocalStorage.ts (persistência)
     lib/                       tudo que não é tela nem estado: tipos.ts (modelos de dados), funções puras
-                               (format, guards, id, recorrencia, serie, agrupamento, busca, conflitos, ordenacao, notificacoes) e registry.tsx
-    styles/                    theme, GlobalStyle, movimento e componentes de UI compartilhados (ui.tsx)
+                               (format, guards, id, recorrencia, serie, agrupamento, busca, conflitos, ordenacao, notificacoes)
 
 - Regras de negócio e mutações de estado ficam no **contexto**; páginas só consomem `useAgenda()`.
 - Lógica pura e reutilizável (ordenação, formatação, datas) vai em `lib/`, sem dependência de React.
-- Componentes de UI compartilhados ficam em `styles/ui.tsx`; componentes globais em `components/` (sem subpasta
-  para um arquivo só) e os de uma tela em `components/<tela>/`.
+- Componentes de UI compartilhados ficam em `styles/primitives/ui.tsx`. Código de componente fica em `components/`
+  e arquivos de estilo ficam apenas em `styles/`; mantenha-os em arquivos distintos, sem estilos em `index.ts(x)`.
 - Importe com o alias `@/` (não use caminhos relativos como `../../config/app`).
 - Páginas e componentes com hooks/estado têm `"use client"` no topo.
 - **Nunca mutar o estado**: ao ordenar ou filtrar, trabalhe em cópia (`[...lista].sort(...)`, `.filter(...)`).
@@ -49,7 +55,7 @@ divergência interna, pergunte antes de decidir.
 ## Movimento, toasts e Android
 
 - **Movimento:** use `m.*` (nunca `motion.*`; o `LazyMotion` está em modo `strict`) e os tempos/curvas de
-  `styles/movimento.ts`, que espelham o DESIGN_SPEC (150/180/220ms). Componentes estilizados animados são
+  `styles/animations/movimento.ts`, que espelham o DESIGN_SPEC (150/180/220ms). Componentes estilizados animados são
   `styled(m.li)` etc. `MotionConfig reducedMotion="user"` já respeita "reduzir movimento".
   Nunca use `transform: none !important` no CSS global: quebra o Framer Motion e os toasts.
 - **Edição de agendamento:** acontece no formulário principal da Agenda (`editandoId` na página; ação

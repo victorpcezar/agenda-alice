@@ -1,7 +1,15 @@
 import type { Agendamento, Cliente, Servico } from "@/lib/tipos";
 
-const STATUS_VALIDOS: readonly string[] = ["pendente", "concluido", "cancelado"];
-const FREQUENCIAS_VALIDAS: readonly string[] = ["semanal", "quinzenal", "mensal"];
+const STATUS_VALIDOS: readonly string[] = [
+  "pendente",
+  "concluido",
+  "cancelado",
+];
+const FREQUENCIAS_VALIDAS: readonly string[] = [
+  "semanal",
+  "quinzenal",
+  "mensal",
+];
 
 function ehObjeto(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null;
@@ -37,7 +45,8 @@ export function ehAgendamento(v: unknown): v is Agendamento {
     STATUS_VALIDOS.includes(v.status) &&
     (v.recorrente === undefined || typeof v.recorrente === "boolean") &&
     (v.frequencia === undefined ||
-      (typeof v.frequencia === "string" && FREQUENCIAS_VALIDAS.includes(v.frequencia))) &&
+      (typeof v.frequencia === "string" &&
+        FREQUENCIAS_VALIDAS.includes(v.frequencia))) &&
     (v.serieId === undefined || typeof v.serieId === "string")
   );
 }

@@ -1,60 +1,75 @@
 "use client";
-
-import Link from "next/link";
-import { useMemo, useState } from "react";
-import { AnimatePresence } from "framer-motion";
+import { useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { useAgenda } from "@/context/AgendaProvider";
-import ConfirmacaoModal from "@/components/ConfirmacaoModal";
-import { ordenarPorNome } from "@/lib/ordenacao";
-import { Acoes, Botao, Descricao, Input, ItemLista, Lista, Pagina, Suave, Titulo, Vazio } from "@/styles/ui";
-import { ANIMACAO_ITEM, ANIMACAO_VAZIO } from "@/styles/movimento";
-import { AcaoNovoCliente, CabecalhoClientes, LinkCliente, BuscaClientes } from "@/components/clientes/Clientes.styles";
-import { notificar } from "@/lib/notificacoes";
+import { resumoClientes } from "@/lib/listas";
+import { formatarDataBR, formatarMoeda } from "@/lib/format";
+import { Pagina, Titulo } from "@/styles/primitives/ui";
+import { Perfil } from "@/styles/components/clientes/Clientes.styles";
+import { Detalhe, Novo, TituloLista } from "@/styles/components/listas";
+import CadastroCliente from "@/components/cadastros/CadastroCliente";
+import ListaCadastros from "@/components/cadastros/ListaCadastros";
 
-interface AcaoConfirmada { titulo: string; descricao?: string; confirmarTexto: string; executar: () => void }
-
+const perfil = (id: string) => "/clientes/detalhe?id=" + encodeURIComponent(id);
 export default function ClientesPage() {
-  const { hidratado, clientes, removerCliente } = useAgenda();
-  const [busca, setBusca] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
-  const [confirmacao, setConfirmacao] = useState<AcaoConfirmada | null>(null);
-  const clientesOrdenados = useMemo(() => ordenarPorNome(clientes).filter(cliente =>
-    cliente.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))), [clientes, busca]);
-
-  const remover = (id: string): void => {
-    const cliente = clientes.find(c => c.id === id);
-    setConfirmacao({ titulo: "Remover cliente?", descricao: `O cadastro de ${cliente?.nome ?? "esta cliente"} será removido.`, confirmarTexto: "Sim, remover", executar: () => {
-      const resultado = removerCliente(id);
-      setErro(resultado.ok ? null : resultado.erro);
-      if (!resultado.ok) notificar.erro(resultado.erro);
-    } });
-  };
-
-  return <Pagina>
-    <CabecalhoClientes>
-      <div><Titulo>Clientes</Titulo><Descricao>Encontre um contato ou abra o perfil para consultar os atendimentos.</Descricao></div>
-      <AcaoNovoCliente href="/clientes/novo">Novo cliente</AcaoNovoCliente>
-    </CabecalhoClientes>
-    <BuscaClientes>
-      <label htmlFor="buscar-cliente">Buscar cliente</label>
-      <Input id="buscar-cliente" type="search" value={busca} onChange={event => setBusca(event.target.value)} placeholder="Nome da cliente" />
-    </BuscaClientes>
-    {erro && <p role="alert">{erro}</p>}
-    {hidratado && clientesOrdenados.length > 0 && <Lista>
-      <AnimatePresence initial={false} mode="popLayout">
-        {clientesOrdenados.map(cliente => <ItemLista {...ANIMACAO_ITEM} key={cliente.id}>
-          <LinkCliente href={`/clientes/detalhe?id=${encodeURIComponent(cliente.id)}`}>
-            <strong>{cliente.nome}</strong>
-            {cliente.telefone && <Suave>{cliente.telefone}</Suave>}
-          </LinkCliente>
-          <Acoes><Botao type="button" $variante="perigo" onClick={() => remover(cliente.id)}>Remover</Botao></Acoes>
-        </ItemLista>)}
-      </AnimatePresence>
-    </Lista>}
-    {hidratado && clientesOrdenados.length === 0 && <Vazio {...ANIMACAO_VAZIO}>
-      <strong>{busca.trim() ? "Nenhuma cliente encontrada." : "Ainda não há clientes cadastradas."}</strong>
-      {!busca.trim() && <Link href="/clientes/novo">Cadastrar cliente</Link>}
-    </Vazio>}
-    {confirmacao && <ConfirmacaoModal {...confirmacao} onConfirmar={() => { const executar = confirmacao.executar; setConfirmacao(null); executar(); }} onVoltar={() => setConfirmacao(null)} />}
-  </Pagina>;
+  const router = useRouter();
+  const { hidratado, clientes, agendamentos, servicoPorId, removerCliente } =
+    useAgenda();
+  const resumos = useMemo(
+    () => resumoClientes(agendamentos, servicoPorId),
+    [agendamentos, servicoPorId],
+  );
+  const novo = <Novo href="/clientes/novo">+ Nova cliente</Novo>;
+  return (
+    <Pagina>
+      <TituloLista>
+        <Titulo>Clientes</Titulo>
+        {novo}
+      </TituloLista>
+      {hidratado && (
+        <ListaCadastros
+          lista={clientes}
+          cliente
+          novo={novo}
+          editar={(c, fechar) => (
+            <CadastroCliente inicial={c} salvo={fechar} voltar={fechar} />
+          )}
+          remover={removerCliente}
+          ver={(c) => router.push(perfil(c.id))}
+          detalhe={(c) =>
+            [
+              c.telefone,
+              (resumos.get(c.id)?.visitas ?? 0) + " visitas",
+              formatarMoeda(resumos.get(c.id)?.gasto ?? 0),
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          }
+          render={(c) => {
+            const r = resumos.get(c.id);
+            const nomes = c.nome.trim().split(/\s+/);
+            return (
+              <Perfil href={perfil(c.id)} prefetch={false}>
+                <span aria-hidden>
+                  {(
+                    nomes[0].charAt(0) +
+                    (nomes.length > 1 ? nomes[nomes.length - 1].charAt(0) : "")
+                  ).toUpperCase()}
+                </span>
+                <Detalhe>
+                  <strong>{c.nome}</strong>
+                  {c.telefone && <small>{c.telefone}</small>}
+                </Detalhe>
+                <small>
+                  {r?.ultima
+                    ? "Última visita " + formatarDataBR(r.ultima)
+                    : "Sem visitas"}
+                </small>
+              </Perfil>
+            );
+          }}
+        />
+      )}
+    </Pagina>
+  );
 }
