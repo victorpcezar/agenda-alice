@@ -1,66 +1,206 @@
 "use client";
-
-import { useEffect, useState } from "react";
-import { Botao, Campo, Input, Select } from "@/styles/ui";
-import { dataRelativaCampo, dataBRParaISO, formatarDataBR, mascararDataBR } from "@/lib/format";
-import { BotaoDia, LinhaFiltros, NavegacaoDias } from "./BarraFiltros.styles";
+import { useState, type ReactNode } from "react";
+import { Modal } from "@/components/feedback/ConfirmacaoModal";
+import { Barra, Busca } from "@/components/listas/Controles";
+import Data from "@/components/listas/Data";
+import { Campo, Botao, Mensagem, Titulo } from "@/styles/primitives/ui";
+import { Opcoes } from "@/styles/components/listas";
+import {
+  Chips,
+  Filtros,
+  Resumo,
+} from "@/styles/components/agenda/BarraFiltros.styles";
+import { dataRelativaCampo, dataBRParaISO, formatarDataBR } from "@/lib/format";
 import type { FiltroStatusAgenda } from "@/lib/filtrarAgendamentos";
+import type { useBusca } from "@/components/listas/hooks";
+import { notificar } from "@/lib/notificacoes";
 
+const nomes = {
+  pendente: "Pendentes",
+  concluido: "Concluídos",
+  cancelado: "Cancelados",
+  todos: "Todos",
+};
+export type FiltrosAgenda = { status: FiltroStatusAgenda; periodo: string };
+export const padrao: FiltrosAgenda = { status: "pendente", periodo: "semana" };
 export default function BarraFiltros({
-  busca, status, data, proximosDias, ativos, onBusca, onStatus, onData, onProximosDias, onLimpar,
+  busca,
+  valor,
+  alterar,
+  children,
 }: {
-  busca: string;
-  status: FiltroStatusAgenda;
-  data: string;
-  proximosDias: boolean;
-  ativos: boolean;
-  onBusca: (valor: string) => void;
-  onStatus: (valor: FiltroStatusAgenda) => void;
-  onData: (valor: string) => void;
-  onProximosDias: (valor: boolean) => void;
-  onLimpar: () => void;
+  busca: ReturnType<typeof useBusca>;
+  valor: FiltrosAgenda;
+  alterar: (v: FiltrosAgenda) => void;
+  children: ReactNode;
 }) {
-  const [dataTexto, setDataTexto] = useState(formatarDataBR(data));
-  useEffect(() => {
-    if (data) setDataTexto(formatarDataBR(data));
-  }, [data]);
-  const hoje = dataRelativaCampo(0);
-  const selecionarDia = (deslocamento: number) => {
-    onProximosDias(false);
-    onData(dataRelativaCampo(deslocamento));
+  const { status, periodo } = valor;
+  const [aberto, abrir] = useState(false);
+  const [rascunho, editar] = useState(valor);
+  const [texto, digitar] = useState("");
+  const [erro, errou] = useState(false);
+  const [anterior, lembrar] = useState("semana");
+  const contar = Number(status !== "todos") + Number(!!periodo);
+  const rotulo =
+    periodo === "semana"
+      ? "Próximos 7 dias"
+      : formatarDataBR(periodo) || "Todos os períodos";
+  function mostrar() {
+    editar(valor);
+    digitar(formatarDataBR(periodo));
+    errou(false);
+    abrir(true);
+  }
+  function limpar() {
+    lembrar("semana");
+    busca.alterar("");
+    alterar(padrao);
+    abrir(false);
+  }
+  function opcoes(v: FiltrosAgenda, mudar: typeof alterar) {
+    return (Object.keys(nomes) as FiltroStatusAgenda[]).map((s) => (
+      <button
+        key={s}
+        aria-pressed={s === v.status}
+        onClick={() => mudar({ ...v, status: s })}
+      >
+        {nomes[s]}
+      </button>
+    ));
+  }
+  const removerPeriodo = () => {
+    if (periodo) lembrar(periodo);
+    alterar({ ...valor, periodo: "" });
   };
-
-  return <>
-    <LinhaFiltros role="search" aria-label="Buscar e filtrar agendamentos">
-      <Campo>
-        Buscar cliente
-        <Input type="search" value={busca} onChange={(e) => onBusca(e.target.value)} placeholder="Nome da cliente" enterKeyHint="search" />
-      </Campo>
-      <Campo>
-        Status
-        <Select value={status} onChange={(e) => onStatus(e.target.value as FiltroStatusAgenda)}>
-          <option value="pendente">Pendentes</option>
-          <option value="concluido">Concluídos</option>
-          <option value="cancelado">Cancelados</option>
-          <option value="todos">Todos</option>
-        </Select>
-      </Campo>
-      <Campo>Data (DD/MM/AAAA)
-        <Input type="text" inputMode="numeric" placeholder="DD/MM/AAAA" value={dataTexto} onChange={e => {
-          const texto = mascararDataBR(e.target.value);
-          setDataTexto(texto);
-          onProximosDias(false);
-          const iso = dataBRParaISO(texto);
-          if (iso || texto === "") onData(iso);
-        }} onFocus={e => e.currentTarget.select()} aria-label="Data no formato dia, mês e ano" />
-      </Campo>
-      {ativos && <Botao type="button" $variante="neutro" onClick={onLimpar}>Limpar filtros</Botao>}
-    </LinhaFiltros>
-    <NavegacaoDias aria-label="Navegar pelos dias da agenda">
-      <BotaoDia type="button" $ativo={!proximosDias && data === dataRelativaCampo(-1)} aria-pressed={!proximosDias && data === dataRelativaCampo(-1)} onClick={() => selecionarDia(-1)}>Ontem</BotaoDia>
-      <BotaoDia type="button" $ativo={!proximosDias && data === hoje} aria-pressed={!proximosDias && data === hoje} onClick={() => selecionarDia(0)}>Hoje</BotaoDia>
-      <BotaoDia type="button" $ativo={!proximosDias && data === dataRelativaCampo(1)} aria-pressed={!proximosDias && data === dataRelativaCampo(1)} onClick={() => selecionarDia(1)}>Amanhã</BotaoDia>
-      <BotaoDia type="button" $ativo={proximosDias} aria-pressed={proximosDias} onClick={() => { onData(hoje); onProximosDias(true); }}>Próximos 7 dias</BotaoDia>
-    </NavegacaoDias>
-  </>;
+  const mudou =
+    !!busca.texto || periodo !== padrao.periodo || status !== padrao.status;
+  return (
+    <Barra>
+      <Filtros>
+        <Titulo>Agenda</Titulo>
+        <Busca busca={busca} rotulo="Nome ou telefone" />
+        <Chips className="desktop">{opcoes(valor, alterar)}</Chips>
+        <Chips className="desktop">
+          <button onClick={mostrar}>{rotulo} ▾</button>
+          {periodo && (
+            <button aria-label="Remover período" onClick={removerPeriodo}>
+              ×
+            </button>
+          )}
+        </Chips>
+        <Chips className="filtrar">
+          <button onClick={mostrar}>Filtrar ({contar})</button>
+        </Chips>
+      </Filtros>
+      <Resumo>
+        <Chips className="mobile">
+          {status !== "todos" && (
+            <button aria-pressed="true" onClick={mostrar}>
+              {nomes[status]}
+            </button>
+          )}
+          <button onClick={periodo ? removerPeriodo : mostrar}>
+            {rotulo}
+            {periodo ? " ×" : " ▾"}
+          </button>
+        </Chips>
+        {mudou && (
+          <button
+            className="mobile"
+            aria-label="Limpar filtros e voltar aos pendentes dos próximos 7 dias"
+            onClick={limpar}
+          >
+            Limpar
+          </button>
+        )}
+        {children}
+        {busca.texto && (
+          <Chips aria-label="Buscar em">
+            <button
+              aria-pressed={!!periodo}
+              onClick={() =>
+                alterar({ ...valor, periodo: periodo || anterior })
+              }
+            >
+              {periodo
+                ? "Neste período"
+                : formatarDataBR(anterior) || "Próximos 7 dias"}
+            </button>
+            <button aria-pressed={!periodo} onClick={removerPeriodo}>
+              Todos os períodos
+            </button>
+          </Chips>
+        )}
+        {mudou && (
+          <button className="desktop" onClick={limpar}>
+            Limpar · voltar a pendentes dos próximos 7 dias
+          </button>
+        )}
+      </Resumo>
+      {aberto && (
+        <Modal titulo="Filtrar agenda" fechar={() => abrir(false)}>
+          <Opcoes>
+            <strong>Status</strong>
+            <Chips className="status">{opcoes(rascunho, editar)}</Chips>
+            <strong>Período</strong>
+            <Chips>
+              {[
+                ["Ontem", dataRelativaCampo(-1)],
+                ["Hoje", dataRelativaCampo(0)],
+                ["Amanhã", dataRelativaCampo(1)],
+                ["Próximos 7 dias", "semana"],
+                ["Todos os períodos", ""],
+              ].map(([nome, dia]) => (
+                <button
+                  key={nome}
+                  aria-pressed={rascunho.periodo === dia && (!texto || !!dia)}
+                  onClick={() => {
+                    editar({ ...rascunho, periodo: dia });
+                    digitar(formatarDataBR(dia));
+                    errou(false);
+                  }}
+                >
+                  {nome}
+                </button>
+              ))}
+            </Chips>
+            <Campo as="div">
+              Ou escolha um dia
+              <Data
+                texto={texto}
+                erro={erro}
+                alterar={(t) => {
+                  digitar(t);
+                  editar({ ...rascunho, periodo: dataBRParaISO(t) });
+                  errou(false);
+                }}
+              />
+            </Campo>
+            {erro && (
+              <Mensagem $tipo="erro" role="alert">
+                Informe uma data válida.
+              </Mensagem>
+            )}
+            <Botao
+              onClick={() => {
+                if (texto && !dataBRParaISO(texto)) {
+                  errou(true);
+                  notificar.erro("Informe uma data válida.");
+                  return;
+                }
+                if (periodo) lembrar(periodo);
+                alterar(rascunho);
+                abrir(false);
+              }}
+            >
+              Aplicar filtros
+            </Botao>
+            <button onClick={limpar}>
+              Limpar e voltar a pendentes dos próximos 7 dias
+            </button>
+          </Opcoes>
+        </Modal>
+      )}
+    </Barra>
+  );
 }

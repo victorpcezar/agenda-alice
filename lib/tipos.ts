@@ -37,9 +37,13 @@ export type RegraRecorrencia =
   | { recorrente: true; frequencia: Frequencia; ocorrencias: number };
 
 /** Campos editáveis de um agendamento existente (o status não muda na edição). */
-export interface DadosEdicaoAgendamento extends Pick<Agendamento, "clienteId" | "servicoId" | "dataHora"> {
+export interface DadosEdicaoAgendamento extends Pick<
+  Agendamento,
+  "clienteId" | "servicoId" | "dataHora"
+> {
   /** Omita para manter a recorrência como está; informe para alterá-la. */
   recorrencia?: RegraRecorrencia;
 }
 
-export type Resultado = { ok: true; mensagem?: string } | { ok: false; erro: string };
+export type Resultado =
+  { ok: true; mensagem?: string } | { ok: false; erro: string };

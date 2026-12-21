@@ -31,11 +31,15 @@ export function useLocalStorage<T>(
             setValor(recuperado);
           }
         } else {
-          setErroPersistencia("Os dados salvos têm um formato inválido. Restaure um backup antes de cadastrar novos dados.");
+          setErroPersistencia(
+            "Os dados salvos têm um formato inválido. Restaure um backup antes de cadastrar novos dados.",
+          );
         }
       }
     } catch {
-      setErroPersistencia("Não foi possível ler os dados salvos neste aparelho.");
+      setErroPersistencia(
+        "Não foi possível ler os dados salvos neste aparelho.",
+      );
     }
     setHidratado(true);
   }, [chave, validar, sanitizar]);
@@ -47,7 +51,9 @@ export function useLocalStorage<T>(
         const novo: unknown = JSON.parse(event.newValue);
         if (validar(novo)) setValor(novo);
       } catch {
-        setErroPersistencia("Outra aba gravou dados inválidos. Exporte um backup antes de continuar.");
+        setErroPersistencia(
+          "Outra aba gravou dados inválidos. Exporte um backup antes de continuar.",
+        );
       }
     };
     window.addEventListener("storage", sincronizarOutraAba);
@@ -60,7 +66,9 @@ export function useLocalStorage<T>(
       window.localStorage.setItem(chave, JSON.stringify(valor));
       setErroPersistencia(null);
     } catch {
-      setErroPersistencia("Não foi possível salvar. Exporte uma cópia dos dados e libere espaço no aparelho.");
+      setErroPersistencia(
+        "Não foi possível salvar. Exporte uma cópia dos dados e libere espaço no aparelho.",
+      );
     }
   }, [chave, valor, hidratado]);
 

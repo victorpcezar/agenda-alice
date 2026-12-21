@@ -29,7 +29,9 @@ export function agruparPorDia(
   ordem: OrdemDias = "crescente",
 ): GrupoDia[] {
   const porDia = new Map<string, Agendamento[]>();
-  const ordenados = [...agendamentos].sort((a, b) => a.dataHora.localeCompare(b.dataHora));
+  const ordenados = [...agendamentos].sort((a, b) =>
+    a.dataHora.localeCompare(b.dataHora),
+  );
 
   for (const agendamento of ordenados) {
     const chave = chaveDia(agendamento.dataHora);
@@ -38,7 +40,10 @@ export function agruparPorDia(
     else porDia.set(chave, [agendamento]);
   }
 
-  const grupos = Array.from(porDia, ([chave, itens]): GrupoDia => ({ chave, agendamentos: itens }));
+  const grupos = Array.from(porDia, ([chave, itens]): GrupoDia => ({
+    chave,
+    agendamentos: itens,
+  }));
   return ordem === "crescente" ? grupos : grupos.reverse();
 }
 
@@ -51,10 +56,23 @@ export function rotuloDia(chave: string, hoje: Date = new Date()): RotuloDia {
   const dia = paraData(chave);
   if (Number.isNaN(dia.getTime())) return { referencia: null, data: chave };
 
-  const inicioDeHoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
-  const diferenca = Math.round((dia.getTime() - inicioDeHoje.getTime()) / 86_400_000);
+  const inicioDeHoje = new Date(
+    hoje.getFullYear(),
+    hoje.getMonth(),
+    hoje.getDate(),
+  );
+  const diferenca = Math.round(
+    (dia.getTime() - inicioDeHoje.getTime()) / 86_400_000,
+  );
 
-  const referencia = diferenca === 0 ? "Hoje" : diferenca === 1 ? "Amanhã" : diferenca === -1 ? "Ontem" : null;
+  const referencia =
+    diferenca === 0
+      ? "Hoje"
+      : diferenca === 1
+        ? "Amanhã"
+        : diferenca === -1
+          ? "Ontem"
+          : null;
   const diasDaSemana = ["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."];
   const data = `${diasDaSemana[dia.getDay()]}, ${String(dia.getDate()).padStart(2, "0")}/${String(dia.getMonth() + 1).padStart(2, "0")}/${dia.getFullYear()}`;
   return { referencia, data };

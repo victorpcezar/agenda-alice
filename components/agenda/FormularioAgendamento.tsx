@@ -3,179 +3,533 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import ConfirmacaoModal from "@/components/ConfirmacaoModal";
+import ConfirmacaoModal from "@/components/feedback/ConfirmacaoModal";
 import { config } from "@/config/app";
 import { useAgenda } from "@/context/AgendaProvider";
-import { dataBRParaISO, dataRelativaCampo, ehDataHoraPassada, formatarDataBR, formatarMoeda, horaBRValida, mascararDataBR, mascararHoraBR, montarDataHoraISO } from "@/lib/format";
-import { ehFrequencia, OCORRENCIAS_PADRAO, OPCOES_FREQUENCIA, OPCOES_OCORRENCIAS } from "@/lib/recorrencia";
+import {
+  dataBRParaISO,
+  dataRelativaCampo,
+  ehDataHoraPassada,
+  formatarDataBR,
+  formatarMoeda,
+  horaBRValida,
+  horaFinalEstimada,
+  mascararHoraBR,
+  montarDataHoraISO,
+} from "@/lib/format";
+import {
+  ehFrequencia,
+  OCORRENCIAS_PADRAO,
+  OPCOES_FREQUENCIA,
+  OPCOES_OCORRENCIAS,
+} from "@/lib/recorrencia";
 import type { Frequencia, RegraRecorrencia } from "@/lib/tipos";
-import { AcoesFormulario, Botao, Campo, CampoCheck, Descricao, Formulario, Input, LegendaAtalhos, Mensagem, Pagina, Painel, Select, Titulo, TituloPainel } from "@/styles/ui";
+import {
+  AcoesFormulario,
+  Botao,
+  Campo,
+  CampoCheck,
+  Descricao,
+  Formulario,
+  Input,
+  LegendaAtalhos,
+  Mensagem,
+  Pagina,
+  Painel,
+  Select,
+  Titulo,
+  TituloPainel,
+} from "@/styles/primitives/ui";
 import { notificar } from "@/lib/notificacoes";
 
-interface AcaoConfirmada { titulo: string; descricao?: string; confirmarTexto: string; executar: () => void }
+import { duracaoEfetivaMinutos, horariosOcupados } from "@/lib/conflitos";
+import { ocupacaoNaEdicao, preverConflitos } from "@/lib/disponibilidade";
+import { resumoClientes } from "@/lib/listas";
+import CadastroCliente from "@/components/cadastros/CadastroCliente";
+import CadastroServico from "@/components/cadastros/CadastroServico";
+import Autocomplete from "@/components/listas/Autocomplete";
+import Data from "@/components/listas/Data";
+import { Grade, DataComHoje } from "@/styles/pages/agenda";
+
+interface AcaoConfirmada {
+  titulo: string;
+  descricao?: string;
+  confirmarTexto: string;
+  executar: () => void;
+}
 
 export default function FormularioAgendamento() {
   const router = useRouter();
-  const { hidratado, clientes, servicos, agendamentos, adicionarCliente, adicionarServico, agendar, editarAgendamento, atualizarStatus, removerAgendamento } = useAgenda();
+  const {
+    hidratado,
+    clientes,
+    servicos,
+    versoesServicos,
+    agendamentos,
+    clientePorId,
+    servicoPorId,
+    agendar,
+    editarAgendamento,
+    atualizarStatus,
+    removerAgendamento,
+  } = useAgenda();
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [clienteId, setClienteId] = useState("");
   const [servicoId, setServicoId] = useState("");
-  const [data, setData] = useState(dataRelativaCampo(0));
-  const [dataTexto, setDataTexto] = useState(formatarDataBR(dataRelativaCampo(0)));
+
+  const [dataTexto, setDataTexto] = useState(
+    formatarDataBR(dataRelativaCampo(0)),
+  );
+  const data = dataBRParaISO(dataTexto);
   const [hora, setHora] = useState("");
   const [recorrente, setRecorrente] = useState(false);
   const [frequencia, setFrequencia] = useState<Frequencia>("semanal");
   const [ocorrencias, setOcorrencias] = useState(String(OCORRENCIAS_PADRAO));
   const [erro, setErro] = useState<string | null>(null);
-  const [nomeRapido, setNomeRapido] = useState("");
-  const [servicoRapido, setServicoRapido] = useState("");
-  const [precoRapido, setPrecoRapido] = useState("");
-  const [duracaoRapida, setDuracaoRapida] = useState("60");
-  const [campoRapidoErro, setCampoRapidoErro] = useState<"cliente" | "servico" | "preco" | "duracao" | null>(null);
+  const [cadastro, mostrar] = useState<"cliente" | "servico" | null>(null);
+  const [tentou, tentar] = useState(false);
   const [buscandoEdicao, setBuscandoEdicao] = useState(true);
   const [confirmacao, setConfirmacao] = useState<AcaoConfirmada | null>(null);
 
   useEffect(() => {
-    if (!hidratado) return;
+    if (!hidratado || !buscandoEdicao) return;
+    const clienteInicial = new URLSearchParams(window.location.search).get(
+      "cliente",
+    );
+    if (clienteInicial && clientes.some((c) => c.id === clienteInicial))
+      setClienteId(clienteInicial);
     const id = new URLSearchParams(window.location.search).get("editar");
     if (id) {
-      const alvo = agendamentos.find((a) => a.id === id && a.status === "pendente");
+      const alvo = agendamentos.find(
+        (a) => a.id === id && a.status === "pendente",
+      );
       if (alvo) {
         setEditandoId(alvo.id);
         setClienteId(alvo.clienteId);
         setServicoId(alvo.servicoId);
-        setData(alvo.dataHora.slice(0, 10));
+
         setDataTexto(formatarDataBR(alvo.dataHora.slice(0, 10)));
         setHora(alvo.dataHora.slice(11, 16));
         setRecorrente(alvo.recorrente === true);
         setFrequencia(alvo.frequencia ?? "semanal");
-        setOcorrencias(String(alvo.recorrente ? Math.max(1, agendamentos.filter(a => alvo.serieId && a.serieId === alvo.serieId && a.status === "pendente" && a.dataHora >= alvo.dataHora).length) : OCORRENCIAS_PADRAO));
-      } else setErro("Este agendamento não foi encontrado ou não está pendente.");
+        setOcorrencias(
+          String(
+            alvo.recorrente
+              ? Math.max(
+                  1,
+                  agendamentos.filter(
+                    (a) =>
+                      alvo.serieId &&
+                      a.serieId === alvo.serieId &&
+                      a.status === "pendente" &&
+                      a.dataHora >= alvo.dataHora,
+                  ).length,
+                )
+              : OCORRENCIAS_PADRAO,
+          ),
+        );
+      } else
+        setErro("Este agendamento não foi encontrado ou não está pendente.");
     }
     setBuscandoEdicao(false);
-  }, [hidratado, agendamentos]);
+  }, [hidratado, agendamentos, clientes, buscandoEdicao]);
 
   const dataHora = useMemo(() => montarDataHoraISO(data, hora), [data, hora]);
   const horarioPassado = !!dataHora && ehDataHoraPassada(dataHora);
-  const cliente = clientes.find((c) => c.id === clienteId);
-  const servico = servicos.find((s) => s.id === servicoId);
+  const cliente = clientePorId.get(clienteId);
+  const servico = servicoPorId.get(servicoId);
   const opcoesOcorrencias = useMemo(() => {
     const atual = Number(ocorrencias);
-    return OPCOES_OCORRENCIAS.includes(atual) ? OPCOES_OCORRENCIAS : [...OPCOES_OCORRENCIAS, atual].sort((a, b) => a - b);
+    return OPCOES_OCORRENCIAS.includes(atual)
+      ? OPCOES_OCORRENCIAS
+      : [...OPCOES_OCORRENCIAS, atual].sort((a, b) => a - b);
   }, [ocorrencias]);
 
-  const adicionarClienteRapido = () => {
-    if (!nomeRapido.trim()) { setErro("Informe o nome da cliente."); setCampoRapidoErro("cliente"); notificar.erro("Informe o nome da cliente."); return; }
-    const novo = adicionarCliente({ nome: nomeRapido.trim() });
-    setClienteId(novo.id);
-    setNomeRapido("");
-    setErro(null);
-  };
-
-  const adicionarServicoRapido = () => {
-    const preco = Number(precoRapido.replace(",", "."));
-    const duracaoMinutos = Number(duracaoRapida);
-    if (!servicoRapido.trim()) { setErro("Informe o nome do serviço."); setCampoRapidoErro("servico"); notificar.erro("Informe o nome do serviço."); return; }
-    if (!Number.isFinite(preco) || preco <= 0) { setErro("Informe um preço válido para o serviço."); setCampoRapidoErro("preco"); notificar.erro("Informe um preço válido para o serviço."); return; }
-    if (!Number.isInteger(duracaoMinutos) || duracaoMinutos < 5 || duracaoMinutos > 480) { setErro("Informe a duração entre 5 e 480 minutos."); setCampoRapidoErro("duracao"); notificar.erro("Informe a duração entre 5 e 480 minutos."); return; }
-    const novo = adicionarServico({ nome: servicoRapido.trim(), preco, duracaoMinutos });
-    setServicoId(novo.id);
-    setServicoRapido("");
-    setPrecoRapido("");
-    setErro(null);
-  };
-
+  const resumos = useMemo(
+    () => resumoClientes(agendamentos, servicoPorId),
+    [agendamentos, servicoPorId],
+  );
+  const duracao = duracaoEfetivaMinutos(servico ?? {});
+  const intervalos = useMemo(
+    () => ocupacaoNaEdicao(agendamentos, versoesServicos, editandoId),
+    [agendamentos, versoesServicos, editandoId],
+  );
+  const ocupados = useMemo(
+    () => horariosOcupados(data, config.horariosRapidos, duracao, intervalos),
+    [data, duracao, intervalos],
+  );
+  const { conflitos, bloqueado } = preverConflitos({
+    dataHora,
+    frequencia: recorrente ? frequencia : undefined,
+    ocorrencias: Number(ocorrencias),
+    duracao,
+    intervalos,
+    editando: !!editandoId,
+  });
+  const horaErro = bloqueado
+    ? "Já existe um atendimento pendente nesse horário."
+    : horarioPassado
+      ? "Escolha um horário futuro."
+      : tentou && !horaBRValida(hora)
+        ? "Informe um horário de 00:00 a 23:59."
+        : "";
+  const dataErro = !data && (tentou || dataTexto.length === 10);
   const salvar = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!clienteId || !servicoId) { setErro("Escolha uma cliente e um serviço."); notificar.erro("Escolha a cliente e o serviço para salvar."); return; }
-    if (!dataHora) { setErro("Confira a data e o horário."); notificar.erro("Confira a data e o horário."); return; }
-    if (horarioPassado) { setErro("Escolha um horário futuro."); notificar.erro("Escolha um horário futuro."); return; }
+    tentar(true);
+    const form = event.currentTarget;
+    requestAnimationFrame(() =>
+      form
+        .querySelector('[aria-invalid="true"]')
+        ?.scrollIntoView({ block: "center" }),
+    );
+    setErro(null);
+    if (bloqueado) {
+      notificar.erro(horaErro);
+      return;
+    }
+    if (!clienteId || !servicoId) {
+      notificar.erro("Escolha a cliente e o serviço para salvar.");
+      return;
+    }
+    if (!dataHora) {
+      notificar.erro("Confira a data e o horário.");
+      return;
+    }
+    if (horarioPassado) {
+      notificar.erro("Escolha um horário futuro.");
+      return;
+    }
 
     if (editandoId) {
       const regra: RegraRecorrencia = recorrente
         ? { recorrente: true, frequencia, ocorrencias: Number(ocorrencias) }
         : { recorrente: false };
-      const resultado = editarAgendamento(editandoId, { clienteId, servicoId, dataHora, ...(regra ? { recorrencia: regra } : {}) });
-      if (!resultado.ok) { setErro(resultado.erro); notificar.erro(resultado.erro); return; }
+      const resultado = editarAgendamento(editandoId, {
+        clienteId,
+        servicoId,
+        dataHora,
+        recorrencia: regra,
+      });
+      if (!resultado.ok) {
+        if (!horaErro) setErro(resultado.erro);
+        notificar.erro(resultado.erro);
+        return;
+      }
     } else {
-      const resultado = agendar({ clienteId, servicoId, dataHora, ...(recorrente ? { recorrente: true, frequencia } : {}) }, recorrente ? Number(ocorrencias) : 1);
-      if (!resultado.ok) { setErro(resultado.erro); notificar.erro(resultado.erro); return; }
+      const resultado = agendar(
+        {
+          clienteId,
+          servicoId,
+          dataHora,
+          ...(recorrente ? { recorrente: true, frequencia } : {}),
+        },
+        recorrente ? Number(ocorrencias) : 1,
+      );
+      if (!resultado.ok) {
+        if (!horaErro) setErro(resultado.erro);
+        notificar.erro(resultado.erro);
+        return;
+      }
     }
     router.push(`/?data=${encodeURIComponent(dataHora.slice(0, 10))}`);
   };
 
-  const mensagemBloqueio = !clienteId || !servicoId
-    ? "Escolha a cliente e o serviço para salvar."
-    : !horaBRValida(hora)
-      ? "Horário inválido. Informe um horário entre 00:00 e 23:59."
-      : !data
-        ? "Informe uma data válida."
-        : null;
-
   const excluirEditado = () => {
     if (!editandoId) return;
-    const pertenceASerie = !!agendamentos.find(a => a.id === editandoId)?.serieId;
+    const pertenceASerie = !!agendamentos.find((a) => a.id === editandoId)
+      ?.serieId;
     setConfirmacao({
-      titulo: pertenceASerie ? "Excluir só este atendimento?" : "Excluir agendamento?",
-      descricao: pertenceASerie ? "Os próximos da série continuam agendados." : "Esta ação não pode ser desfeita.",
+      titulo: pertenceASerie
+        ? "Excluir só este atendimento?"
+        : "Excluir agendamento?",
+      descricao: pertenceASerie
+        ? "Os próximos da série continuam agendados."
+        : "Esta ação não pode ser desfeita.",
       confirmarTexto: pertenceASerie ? "Sim, excluir este" : "Sim, excluir",
-      executar: () => { removerAgendamento(editandoId); router.push("/"); },
+      executar: () => {
+        removerAgendamento(editandoId);
+        router.push("/");
+      },
     });
   };
 
-  if (buscandoEdicao) return <Pagina><Titulo>Novo agendamento</Titulo></Pagina>;
-  return <Pagina>
-    <Titulo>{editandoId ? "Editar agendamento" : "Novo agendamento"}</Titulo>
-    <Descricao>Preencha os dados do atendimento. Campos com asterisco são obrigatórios.</Descricao>
-    <Painel>
-      <TituloPainel>{editandoId ? "Dados do atendimento" : "Quem e quando"}</TituloPainel>
-      <Formulario $topo $colunas={2} onSubmit={salvar} noValidate>
-        {clientes.length > 0 ? <Campo>{config.rotulos.cliente.singular} *
-          <Select required value={clienteId} onChange={e => setClienteId(e.target.value)}><option value="">Selecione a cliente</option>{clientes.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select>
-        </Campo> : <Campo>{config.rotulos.cliente.singular} *
-          <Input $erro={campoRapidoErro === "cliente"} aria-invalid={campoRapidoErro === "cliente"} autoComplete="name" value={nomeRapido} onChange={e => { setNomeRapido(e.target.value); if (campoRapidoErro === "cliente") setCampoRapidoErro(null); }} placeholder="Nome da cliente" />
-          <Botao type="button" $variante="neutro" onClick={adicionarClienteRapido}>Cadastrar cliente</Botao>
-        </Campo>}
-        {servicos.length > 0 ? <Campo>{config.rotulos.servico.singular} *
-          <Select required value={servicoId} onChange={e => setServicoId(e.target.value)}><option value="">Selecione o serviço</option>{servicos.map(s => <option key={s.id} value={s.id}>{s.nome} · {formatarMoeda(s.preco)}</option>)}</Select>
-        </Campo> : <Campo>{config.rotulos.servico.singular} *
-          <Input $erro={campoRapidoErro === "servico"} aria-invalid={campoRapidoErro === "servico"} value={servicoRapido} onChange={e => { setServicoRapido(e.target.value); if (campoRapidoErro === "servico") setCampoRapidoErro(null); }} placeholder="Nome do serviço" />
-          <Input $erro={campoRapidoErro === "preco"} aria-invalid={campoRapidoErro === "preco"} value={precoRapido} onChange={e => { setPrecoRapido(e.target.value); if (campoRapidoErro === "preco") setCampoRapidoErro(null); }} inputMode="decimal" placeholder="Preço em reais" aria-label="Preço do serviço" />
-          <Input $erro={campoRapidoErro === "duracao"} aria-invalid={campoRapidoErro === "duracao"} value={duracaoRapida} onChange={e => { setDuracaoRapida(e.target.value); if (campoRapidoErro === "duracao") setCampoRapidoErro(null); }} type="number" min="5" max="480" step="5" placeholder="Duração em minutos" aria-label="Duração em minutos" />
-          <Botao type="button" $variante="neutro" onClick={adicionarServicoRapido}>Cadastrar serviço</Botao>
-        </Campo>}
-        <Campo>Data *
-          <Input type="text" inputMode="numeric" maxLength={10} placeholder="DD/MM/AAAA" aria-label="Data no formato dia, mês e ano" value={dataTexto} onChange={e => {
-            const texto = mascararDataBR(e.target.value);
-            setDataTexto(texto);
-            setData(dataBRParaISO(texto));
-          }} />
-          <Botao type="button" $variante="neutro" onClick={() => {
-            const hoje = dataRelativaCampo(0);
-            setData(hoje);
-            setDataTexto(formatarDataBR(hoje));
-          }}>Hoje</Botao>
-        </Campo>
-        <Campo>Horário (24 horas) *<Input type="text" inputMode="numeric" maxLength={5} placeholder="HH:MM" aria-label="Horário no formato 24 horas, horas e minutos" value={hora} onChange={e => setHora(mascararHoraBR(e.target.value))} /></Campo>
-        <CampoCheck><input type="checkbox" checked={recorrente} onChange={e => setRecorrente(e.target.checked)} /> Repetir este horário</CampoCheck>
-        {recorrente && <>
-          <Campo>Frequência<Select value={frequencia} onChange={e => { if (ehFrequencia(e.target.value)) setFrequencia(e.target.value); }}>{OPCOES_FREQUENCIA.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</Select></Campo>
-          <Campo>Quantidade<Select value={ocorrencias} onChange={e => setOcorrencias(e.target.value)}>{opcoesOcorrencias.map(n => <option key={n} value={n}>{n} atendimentos</option>)}</Select></Campo>
-        </>}
-        {cliente && servico && dataHora && <LegendaAtalhos>{cliente.nome} · {servico.nome} · {formatarMoeda(servico.preco)}{servico.duracaoMinutos ? ` · ${servico.duracaoMinutos} min` : ""}</LegendaAtalhos>}
-        {erro && <Mensagem $tipo="erro" role="alert">{erro}</Mensagem>}
-        {horarioPassado && <Mensagem $tipo="erro" role="alert">Esse horário já passou. Escolha outro.</Mensagem>}
-        {!horarioPassado && mensagemBloqueio && <Mensagem $tipo="info" role="status">{mensagemBloqueio}</Mensagem>}
-        <AcoesFormulario>
-          <Botao type="submit" disabled={!clienteId || !servicoId || !horaBRValida(hora) || !data || horarioPassado}>{editandoId ? "Salvar alterações" : "Salvar agendamento"}</Botao>
-          {editandoId && <>
-            <Botao type="button" $variante="perigo" onClick={() => setConfirmacao({ titulo: "Cancelar agendamento?", descricao: "Este horário será marcado como cancelado.", confirmarTexto: "Sim, cancelar", executar: () => { atualizarStatus(editandoId, "cancelado"); router.push("/"); } })}>Cancelar agendamento</Botao>
-            <Botao type="button" $variante="perigoForte" onClick={excluirEditado}>Excluir agendamento</Botao>
-          </>}
-          <Link href="/">Voltar para agendamentos</Link>
-        </AcoesFormulario>
-      </Formulario>
-    </Painel>
-    {confirmacao && <ConfirmacaoModal {...confirmacao} onConfirmar={() => { const executar = confirmacao.executar; setConfirmacao(null); executar(); }} onVoltar={() => setConfirmacao(null)} />}
-  </Pagina>;
+  if (buscandoEdicao)
+    return (
+      <Pagina>
+        <Titulo>Novo agendamento</Titulo>
+      </Pagina>
+    );
+  return (
+    <Pagina>
+      <Titulo>{editandoId ? "Editar agendamento" : "Novo agendamento"}</Titulo>
+      <Descricao>
+        Preencha os dados do atendimento. Campos com asterisco são obrigatórios.
+      </Descricao>
+      <Painel>
+        <TituloPainel>
+          {cadastro === "cliente"
+            ? "Nova cliente"
+            : cadastro === "servico"
+              ? "Novo serviço"
+              : editandoId
+                ? "Dados do atendimento"
+                : "Quem e quando"}
+        </TituloPainel>
+        {cadastro === "cliente" ? (
+          <CadastroCliente
+            salvo={(c) => {
+              setClienteId(c.id);
+              mostrar(null);
+            }}
+            voltar={() => mostrar(null)}
+          />
+        ) : cadastro === "servico" ? (
+          <CadastroServico
+            salvo={(s) => {
+              setServicoId(s.id);
+              mostrar(null);
+            }}
+            voltar={() => mostrar(null)}
+          />
+        ) : null}
+        <div hidden={!!cadastro}>
+          <Formulario
+            $topo
+            $colunas={2}
+            onSubmit={salvar}
+            onChange={() => setErro(null)}
+            noValidate
+          >
+            <Autocomplete
+              rotulo="Cliente"
+              itens={clientes}
+              valor={cliente}
+              alterar={setClienteId}
+              erro={tentou && !cliente}
+              novo={() => mostrar("cliente")}
+              detalhe={(c) => {
+                const ultima = resumos.get(c.id)?.ultima;
+                return [
+                  c.telefone,
+                  ultima
+                    ? "Última visita " + formatarDataBR(ultima)
+                    : "Sem visitas",
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+              }}
+            />
+            <Autocomplete
+              rotulo="Serviço"
+              itens={servicos}
+              valor={servico}
+              alterar={setServicoId}
+              erro={tentou && !servico}
+              novo={!servicos.length ? () => mostrar("servico") : undefined}
+              detalhe={(s) =>
+                duracaoEfetivaMinutos(s) + " min · " + formatarMoeda(s.preco)
+              }
+            />
+            <Campo as="div">
+              Data *
+              <DataComHoje>
+                <Data
+                  texto={dataTexto}
+                  erro={dataErro}
+                  alterar={(t) => {
+                    setDataTexto(t);
+                    setErro(null);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDataTexto(formatarDataBR(dataRelativaCampo(0)))
+                  }
+                >
+                  Hoje
+                </button>
+              </DataComHoje>
+              {dataErro && (
+                <Mensagem $tipo="erro" role="alert">
+                  Informe uma data válida em dd/mm/aaaa.
+                </Mensagem>
+              )}
+            </Campo>
+            <Campo>
+              Horário (24 horas) *
+              <Input
+                inputMode="numeric"
+                maxLength={5}
+                placeholder="hh:mm"
+                aria-label="Horário em 24 horas"
+                aria-invalid={!!horaErro}
+                $erro={!!horaErro}
+                value={hora}
+                onChange={(e) => {
+                  setHora(mascararHoraBR(e.target.value));
+                  setErro(null);
+                }}
+              />
+              {horaErro && (
+                <Mensagem $tipo="erro" role="alert">
+                  {horaErro}
+                </Mensagem>
+              )}
+            </Campo>
+            {data && (
+              <Grade>
+                <strong>Horários em {formatarDataBR(data)}</strong>
+                <small>
+                  {" "}
+                  · {duracao} min{!servico && " (duração padrão)"}
+                </small>
+                <div>
+                  {config.horariosRapidos.map((h) => {
+                    const ocupado = ocupados.has(h);
+                    const passou = ehDataHoraPassada(data + "T" + h);
+                    return (
+                      <button
+                        key={h}
+                        type="button"
+                        disabled={
+                          passou || (ocupado && !config.permitirSobreposicao)
+                        }
+                        aria-pressed={hora === h}
+                        onClick={() => {
+                          setHora(h);
+                          setErro(null);
+                        }}
+                      >
+                        {h}
+                        <small>
+                          {ocupado ? "Ocupado" : passou ? "Passou" : "Livre"}
+                        </small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Grade>
+            )}
+            <CampoCheck>
+              <input
+                type="checkbox"
+                checked={recorrente}
+                onChange={(e) => setRecorrente(e.target.checked)}
+              />{" "}
+              Repetir este horário
+            </CampoCheck>
+            {recorrente && (
+              <>
+                <Campo>
+                  Frequência
+                  <Select
+                    value={frequencia}
+                    onChange={(e) => {
+                      if (ehFrequencia(e.target.value))
+                        setFrequencia(e.target.value);
+                    }}
+                  >
+                    {OPCOES_FREQUENCIA.map((o) => (
+                      <option key={o.valor} value={o.valor}>
+                        {o.rotulo}
+                      </option>
+                    ))}
+                  </Select>
+                </Campo>
+                <Campo>
+                  Quantidade
+                  <Select
+                    value={ocorrencias}
+                    onChange={(e) => setOcorrencias(e.target.value)}
+                  >
+                    {opcoesOcorrencias.map((n) => (
+                      <option key={n} value={n}>
+                        {n} atendimentos
+                      </option>
+                    ))}
+                  </Select>
+                </Campo>
+              </>
+            )}
+            {cliente && servico && dataHora && (
+              <LegendaAtalhos>
+                {cliente.nome} · {servico.nome} · {formatarMoeda(servico.preco)}
+                · {formatarDataBR(data)} · {hora}–
+                {horaFinalEstimada(dataHora, duracao)}
+              </LegendaAtalhos>
+            )}
+            {erro && (
+              <Mensagem $tipo="erro" role="alert">
+                {erro}
+              </Mensagem>
+            )}
+            {conflitos.length > 0 && !bloqueado && (
+              <Mensagem $tipo="info" role="status">
+                {config.permitirSobreposicao
+                  ? "Há sobreposição de horários em "
+                  : "Horários ocupados que serão pulados em "}
+                {conflitos.map(formatarDataBR).join(", ")}.
+              </Mensagem>
+            )}
+            <AcoesFormulario>
+              {bloqueado && (
+                <Mensagem id="motivo-conflito" $tipo="erro">
+                  Escolha um horário livre para salvar. {horaErro}
+                </Mensagem>
+              )}
+              <Botao
+                type="submit"
+                disabled={bloqueado}
+                aria-describedby={bloqueado ? "motivo-conflito" : undefined}
+              >
+                {editandoId ? "Salvar alterações" : "Salvar agendamento"}
+              </Botao>
+              {editandoId && (
+                <>
+                  <Botao
+                    type="button"
+                    $variante="perigo"
+                    onClick={() =>
+                      setConfirmacao({
+                        titulo: "Cancelar agendamento?",
+                        descricao: "Este horário será marcado como cancelado.",
+                        confirmarTexto: "Sim, cancelar",
+                        executar: () => {
+                          atualizarStatus(editandoId, "cancelado");
+                          router.push("/");
+                        },
+                      })
+                    }
+                  >
+                    Cancelar agendamento
+                  </Botao>
+                  <Botao
+                    type="button"
+                    $variante="perigoForte"
+                    onClick={excluirEditado}
+                  >
+                    Excluir agendamento
+                  </Botao>
+                </>
+              )}
+              <Link href="/">Voltar para agendamentos</Link>
+            </AcoesFormulario>
+          </Formulario>
+        </div>
+      </Painel>
+      {confirmacao && (
+        <ConfirmacaoModal
+          {...confirmacao}
+          onConfirmar={() => {
+            const executar = confirmacao.executar;
+            setConfirmacao(null);
+            executar();
+          }}
+          onVoltar={() => setConfirmacao(null)}
+        />
+      )}
+    </Pagina>
+  );
 }

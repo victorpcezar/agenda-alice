@@ -11,46 +11,44 @@
 
 
 ## 1. Objetivo e Direção Criativa
-Repaginar a interface do sistema de agendamento **NailsJacone** para transmitir uma estética **feminina, leve, charmosa e acolhedora** (alinhada ao universo de nail design / estúdio de beleza), **mantendo 100% da estrutura funcional, fluxo de telas e layout já construídos** (Cabeçalho superior, página de Agenda, página de Clientes e página de Serviços).
+Estabelecer para o sistema de agendamento **NailsJacone** uma identidade visual **clara, minimalista e contemporânea**, com superfícies quase brancas, tipografia escura e preto como cor de ação. A direção usa produtos digitais minimalistas como referência de simplicidade e contraste, sem reproduzir marcas ou elementos proprietários. Preservar a estrutura funcional, rotas e fluxos existentes.
 
-> **Regra de Ouro:** Não alterar rotas, lógica de estado, estrutura dos formulários ou regras de negócio. A transformação deve acontecer através da paleta de cores (tokens do tema), tipografia, bordas, sombras suaves e micro-interações.
+> **Regra de Ouro:** Não alterar rotas, lógica de estado, estrutura dos formulários ou regras de negócio. A identidade visual muda por meio dos tokens, tipografia, bordas e estados dos componentes.
 
 ---
 
 ## 2. Identidade Visual e Atmosfera
-- **Personalidade:** Editorial suave, delicado e sofisticado — evitando aparência corporativa/fria (cinza azulado e preto pesado) ou visual exagerado/infantil.
-- **Sensação:** Limpeza, organização, cuidado artesanal e charme (como um estúdio boutique de unhas moderno).
-- **Contraste e Legibilidade:** Manter contraste confortável para uso diário no celular e desktop durante atendimentos rápidos.
+- **Personalidade:** Minimalista, precisa e acolhedora, com hierarquia tipográfica clara e poucos adornos.
+- **Sensação:** Limpeza, organização e confiança durante o atendimento.
+- **Contraste e Legibilidade:** Preto carvão para ações e conteúdo principal; cinzas neutros para apoio e divisórias; contraste confortável em celular e desktop.
 
 ---
 
 ## 3. Paleta de Cores (Tokens para `styled-components` / Tema)
-Substituir os tons atuais de cinza frio (`#f8fafc`), verde-escuro técnico e preto azulado (`#0f172a`) por uma paleta quente, rosada e refinada:
+Usar uma paleta clara neutra com preto carvão como cor primária:
 
 | Token Semântico | Valor Hex | Uso Principal |
 | :--- | :--- | :--- |
-| `fundo` (Background) | `#FDF8F6` | Fundo geral da página (off-white rosado / pêssego muito suave) |
+| `fundo` (Background) | `#F7F7F5` | Fundo geral claro, levemente aquecido |
 | `superficie` (Surface) | `#FFFFFF` | Fundo dos cards de formulário, listas e cabeçalho |
-| `superficieSuave` | `#FAF0ED` | Fundo de estado vazio (*empty state*), hover sutil e pills inativas |
-| `primaria` (Primary) | `#B85D6F` | Botão principal (*Agendar*, *Adicionar*), aba ativa do menu e filtro selecionado |
-| `primariaHover` | `#9E4859` | Estado `:hover` dos botões principais |
-| `destaque` (Accent) | `#E8B4B8` | Barra superior decorativa do header (`border-top`), foco de inputs e detalhes sutis |
-| `tinta` (Text Primary) | `#3D2C2E` | Títulos principais (`Agenda`, `Clientes`, `Serviços`) e textos de destaque (marrom-ameixa escuro, mais suave que preto puro) |
-| `tintaSuave` (Text Muted) | `#7D6669` | Subtítulos, labels de apoio, telefones e duração dos serviços |
-| `linha` (Border) | `#EFE0DC` | Bordas de cards, inputs e divisórias suaves |
-| `perigo` (Danger) | `#C94A5A` | Texto e borda do botão *Remover* (tom framboesa suave em vez de vermelho vivo) |
+| `superficieSuave` | `#F0F0EE` | Superfície secundária, hover sutil e pills inativas |
+| `primaria` (Primary) | `#111111` | Botões principais, aba ativa do menu e filtro selecionado |
+| `primariaHover` | `#30302F` | Estado `:hover` dos botões principais |
+| `primariaFundo` | `#E9E9E6` | Fundo suave de estado ativo e seleção |
+| `destaque` (Accent) | `#D6D6D2` | Destaque neutro para seleção e detalhes sutis |
+| `tinta` (Text Primary) | `#111111` | Títulos e textos principais |
+| `tintaSuave` (Text Muted) | `#5B5B57` | Subtítulos, labels de apoio, telefones e duração dos serviços |
+| `linha` (Border) | `#E1E1DD` | Bordas de cards, inputs e divisórias suaves |
+| `perigo` (Danger) | `#A12A2A` | Texto e borda de ações destrutivas |
 | `perigoFundo` | `#FDF2F4` | Hover suave do botão *Remover* |
 
 ---
 
 ## 4. Tipografia
-Combinar uma fonte editorial delicada para títulos principais com uma fonte geométrica/humanista limpa para formulários, números e listas:
+Usar uma família sans-serif limpa e consistente, com pesos distintos para separar títulos, dados e ações:
 
-- **Títulos de Página e Marca (`NailsJacone`, `Agenda`, `Clientes`, `Serviços`):**
-  - Sugestão Google Fonts: **`Playfair Display`** ou **`Cormorant Garamond`** (peso `600` ou `700`), trazendo elegância feminina imediata sem comprometer a leitura.
-  - Na marca `NailsJacone` no cabeçalho: pode receber um pequeno detalhe visual delicado (ex: um ponto `•` ou ícone minimalista em `#B85D6F`).
-- **Interface, Labels, Inputs, Preços e Botões:**
-  - Sugestão Google Fonts: **`Plus Jakarta Sans`** ou **`DM Sans`** (pesos `400`, `500`, `600`, `700`), mantendo legibilidade impecável em campos de data, hora e valores em `R$`.
+- **Títulos e Marca:** `system-ui` / sans-serif, pesos `600` ou `700`, sem ornamento decorativo.
+- **Interface, Labels, Inputs, Preços e Botões:** a mesma família sans-serif, pesos `400` a `700`, com números tabulares quando fizer sentido.
 
 ---
 
@@ -62,48 +60,50 @@ Combinar uma fonte editorial delicada para títulos principais com uma fonte geo
 - **Sombras (`box-shadow`):**
   - Substituir bordas marcadas por sombras difusas com subtom quente:
     `0 4px 20px -2px rgba(61, 44, 46, 0.05)` nos cards principais.
-  - Nos cards de lista (`Clientes` e `Serviços`), aplicar leve elevação no hover (`translateY(-1px)` e borda `#E8B4B8`).
+- Nos cards de lista (`Clientes` e `Serviços`), manter hover discreto com borda neutra e elevação mínima.
 
 ---
 
 ## 6. Ajustes Específicos por Elemento (Mantendo a Estrutura Atual)
 
 ### A. Cabeçalho (`Cabecalho.tsx` / `Cabecalho.styles.ts`)
-- Manter a faixa superior decorativa (`border-top: 5px solid`), alterando a cor para um degradê suave ou tom sólido de rosé (`#E8B4B8` / `#B85D6F`).
+- Usar cabeçalho limpo, sem faixa decorativa; separar por espaçamento e borda neutra.
 - Manter o alinhamento da marca à esquerda e links (`Agenda`, `Clientes`, `Serviços`) à direita.
-- O indicador da aba ativa (`$ativo`) deve usar `#B85D6F` com borda inferior arredondada de `3px` e texto em `#3D2C2E`.
+- O indicador da aba ativa (`$ativo`) deve usar preto carvão e texto de alto contraste.
 
 ### B. Títulos e Resumo Superior
 - Manter o título (`Agenda`, `Clientes`, `Serviços`) e o subtítulo descritivo logo abaixo.
-- Na tela **Agenda**, destacar o resumo (*"Hoje: 0 pendentes e R$ 0,00 recebidos"*) em um badge/faixa discreta com fundo `#FAF0ED` e texto `#7D6669`, dando mais charme visual.
+- Na tela **Agenda**, destacar o resumo (*"Hoje: 0 pendentes e R$ 0,00 recebidos"*) em uma superfície neutra suave, com texto secundário legível.
 
 ### C. Cards de Formulário (`Novo agendamento`, `Adicionar cliente`, `Adicionar serviço`)
 - Manter exatamente os mesmos campos, grid e alinhamentos atuais.
-- Inputs devem ter borda `1px solid #EFE0DC`, fundo `#FFFFFF` e estado `:focus` com borda `#B85D6F` e anel suave `0 0 0 3px rgba(184, 93, 111, 0.12)`.
-- Botões primários (`Agendar` e `Adicionar`): fundo `#B85D6F`, texto branco `#FFFFFF`, sem aparência pesada de bloco preto.
+- Inputs devem ter borda neutra `1px solid #E1E1DD`, fundo `#FFFFFF` e estado `:focus` com borda preta e anel suave.
+- Botões primários (`Agendar` e `Adicionar`): fundo `#111111`, texto branco `#FFFFFF` e hover `#30302F`.
 
 ### D. Filtros e Estado Vazio (`Agenda`)
 - Pills de filtro (`Pendentes`, `Concluídos`, `Cancelados`, `Todos`):
-  - Ativo: fundo `#B85D6F`, texto `#FFFFFF`.
-  - Inativo: fundo `#FFFFFF`, borda `#EFE0DC`, texto `#7D6669`, hover em `#FAF0ED`.
-- Caixa de lista vazia (*"Nenhum agendamento nesta lista."*): borda tracejada suave (`1.5px dashed #E8B4B8`), fundo `#FAF0ED` e texto `#7D6669`.
+  - Ativo: fundo `#111111`, texto `#FFFFFF`.
+  - Inativo: fundo `#FFFFFF`, borda `#E1E1DD`, texto `#5B5B57`, hover em `#F0F0EE`.
+- Caixa de lista vazia (*"Nenhum agendamento nesta lista."*): borda tracejada neutra, fundo `#F0F0EE` e texto `#5B5B57`.
 
 ### E. Cards de Listagem (`Clientes` e `Serviços`)
 - Manter o layout horizontal (informações à esquerda, valor e botão `Remover` à direita).
-- Botão `Remover`: estilo *ghost/outlined* delicado com borda `#E8B4B8`, texto `#C94A5A` e `border-radius: 10px`, evitando sensação agressiva.
+- Botão `Remover`: estilo *ghost/outlined* com borda neutra e texto de perigo `#A12A2A`.
 
 ---
 
 ## 7. Checklist de Implementação para o Agente
-1. Localizar o arquivo de configuração de tema (ex: `styles/theme.ts` ou equivalente) e atualizar os tokens de cores conforme a **Seção 3**.
-2. Configurar as fontes **`Playfair Display`** (títulos) e **`Plus Jakarta Sans`** (corpo/UI) via `next/font/google` no `layout.tsx`.
+1. Localizar o arquivo de configuração de tema (`styles/foundation/theme.ts`) e atualizar os tokens de cores conforme a **Seção 3**.
+2. Manter tipografia sans-serif do sistema com pesos e tamanhos consistentes.
 3. Atualizar `Cabecalho.styles.ts` e os estilos globais/componentes de cards, inputs, botões e pills seguindo as **Seções 5 e 6**.
 4. Garantir responsividade mobile sem quebrar o alinhamento dos formulários e listas existentes.
 5. Executar `npm run build` / `pnpm run build` ao final para validar que não há erros de TypeScript ou estilização.
 
 ---
 
-# PARTE 2 — Design System
+# PARTE 2 — Referência Histórica do Design System
+
+> Esta seção veio do pacote de design original e descreve uma direção rosada que foi substituída pela identidade visual clara e neutra da Parte 1. Para implementação, os tokens atuais em `styles/foundation/theme.ts` são a fonte de verdade.
 
 ---
 name: "NailsJacone — Estúdio Boutique"

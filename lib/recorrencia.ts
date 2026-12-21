@@ -1,6 +1,9 @@
 import type { Frequencia } from "@/lib/tipos";
 
-export const OPCOES_FREQUENCIA: ReadonlyArray<{ valor: Frequencia; rotulo: string }> = [
+export const OPCOES_FREQUENCIA: ReadonlyArray<{
+  valor: Frequencia;
+  rotulo: string;
+}> = [
   { valor: "semanal", rotulo: "Toda semana" },
   { valor: "quinzenal", rotulo: "A cada 15 dias" },
   { valor: "mensal", rotulo: "Todo mês" },
@@ -32,24 +35,44 @@ function paraISO(d: Date): string {
  * Cada data é calculada a partir da inicial, sem acumular erro.
  * Mensal mantém o dia do mês; em meses mais curtos usa o último dia (31/01 -> 28/02).
  */
-export function gerarDatas(inicioISO: string, frequencia: Frequencia, quantidade: number): string[] {
+export function gerarDatas(
+  inicioISO: string,
+  frequencia: Frequencia,
+  quantidade: number,
+): string[] {
   const m = REGEX_ISO.exec(inicioISO);
   if (!m) return [];
   const [ano, mes, dia, hora, minuto] = m.slice(1).map(Number);
   const inicio = new Date(ano, mes - 1, dia, hora, minuto);
   if (
-    inicio.getFullYear() !== ano || inicio.getMonth() !== mes - 1 || inicio.getDate() !== dia ||
-    inicio.getHours() !== hora || inicio.getMinutes() !== minuto
-  ) return [];
+    inicio.getFullYear() !== ano ||
+    inicio.getMonth() !== mes - 1 ||
+    inicio.getDate() !== dia ||
+    inicio.getHours() !== hora ||
+    inicio.getMinutes() !== minuto
+  )
+    return [];
 
   const datas: string[] = [];
   for (let i = 0; i < quantidade; i += 1) {
     if (frequencia === "mensal") {
       const ultimoDiaDoMes = new Date(ano, mes - 1 + i + 1, 0).getDate();
-      datas.push(paraISO(new Date(ano, mes - 1 + i, Math.min(dia, ultimoDiaDoMes), hora, minuto)));
+      datas.push(
+        paraISO(
+          new Date(
+            ano,
+            mes - 1 + i,
+            Math.min(dia, ultimoDiaDoMes),
+            hora,
+            minuto,
+          ),
+        ),
+      );
     } else {
       const passoEmDias = frequencia === "semanal" ? 7 : 15;
-      datas.push(paraISO(new Date(ano, mes - 1, dia + passoEmDias * i, hora, minuto)));
+      datas.push(
+        paraISO(new Date(ano, mes - 1, dia + passoEmDias * i, hora, minuto)),
+      );
     }
   }
   return datas;

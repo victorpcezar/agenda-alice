@@ -3,7 +3,6 @@ import { formatarDataCurta, formatarDataHora } from "@/lib/format";
 
 /**
  * Único ponto de contato com a biblioteca de toasts (sonner).
- * Os textos ficam aqui e as chamadas partem do AgendaProvider, nunca das páginas.
  * Chame sempre a partir de handlers de evento (não dentro de efeitos nem de updaters de setState).
  */
 export interface DetalhesAgendamento {
@@ -16,12 +15,18 @@ const resumo = ({ cliente, servico, dataHora }: DetalhesAgendamento): string =>
   `${cliente} - ${servico} (${formatarDataHora(dataHora)})`;
 
 export const notificar = {
+  exportado() {
+    toast.success("Backup exportado. Guarde o arquivo em um local seguro.");
+  },
+  apagado() {
+    toast.success("Dados apagados deste aparelho.");
+  },
   erro(mensagem: string): void {
     toast.error(mensagem);
   },
 
   clienteSalvo(): void {
-    toast.success("Cliente salvo");
+    toast.success("Cliente salva");
   },
 
   servicoSalvo(): void {
@@ -84,8 +89,19 @@ export const notificar = {
     });
   },
 
-  agendamentoConcluido(detalhes: DetalhesAgendamento): void {
-    toast.success("Agendamento concluído", { description: resumo(detalhes) });
+  agendamentoReaberto() {
+    toast.success("Agendamento reaberto");
+  },
+
+  agendamentoConcluido(
+    detalhes: DetalhesAgendamento,
+    desfazer: () => void,
+  ): void {
+    toast.success("Agendamento concluído", {
+      description: resumo(detalhes),
+      duration: 6500,
+      action: { label: "Desfazer", onClick: desfazer },
+    });
   },
 
   agendamentoEditado(detalhes: DetalhesAgendamento): void {
@@ -97,10 +113,18 @@ export const notificar = {
   },
 
   agendamentosExcluidos(total: number): void {
-    toast.success(total === 1 ? "1 agendamento excluído" : `${total} agendamentos excluídos`);
+    toast.success(
+      total === 1
+        ? "1 agendamento excluído"
+        : `${total} agendamentos excluídos`,
+    );
   },
 
   canceladosExcluidos(total: number): void {
-    toast.success(total === 1 ? "1 agendamento cancelado excluído" : `${total} agendamentos cancelados excluídos`);
+    toast.success(
+      total === 1
+        ? "1 agendamento cancelado excluído"
+        : `${total} agendamentos cancelados excluídos`,
+    );
   },
 };

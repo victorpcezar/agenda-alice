@@ -1,23 +1,23 @@
 "use client";
-
-import { formatarDuracao, formatarHora, formatarMoeda } from "@/lib/format";
-import { ROTULOS_FREQUENCIA } from "@/lib/recorrencia";
-import { ANIMACAO_ITEM } from "@/styles/movimento";
-import { Botao, Selo } from "@/styles/ui";
-import type { MouseEvent } from "react";
-import type { Agendamento, Cliente, Servico } from "@/lib/tipos";
 import {
-  AcaoMenu, AcaoPrincipal, Acoes, Cartao, ConteudoMenu, Dados, Detalhe, Fixo, Hora, MenuOpcoes,
-  NomeCliente, ResumoMenu, Rodape, Sinais, Topo, Valor, VisualmenteOculto,
-} from "./ItemAgendamento.styles";
+  formatarHora,
+  formatarMoeda,
+  horaFinalEstimada,
+  formatarDataBR,
+} from "@/lib/format";
+import { duracaoEfetivaMinutos } from "@/lib/conflitos";
+import { Etiqueta, Selo } from "@/styles/primitives/ui";
+import { Preco, Detalhe } from "@/styles/components/listas";
+import { Atendimento } from "@/styles/components/agenda/ItemAgendamento.styles";
+import { Menu } from "@/components/listas/Controles";
+import type { Agendamento, Cliente, Servico } from "@/lib/tipos";
 
 export interface ItemAgendamentoProps {
   agendamento: Agendamento;
   cliente?: Cliente;
   servico?: Servico;
-  /** Este card está carregado no formulário em modo de edição. */
-  editando?: boolean;
-  exibirStatus?: boolean;
+  conflito: boolean;
+  onReabrir: (id: string) => void;
   onConcluir: (id: string) => void;
   onEditar: (id: string) => void;
   onCancelar: (id: string) => void;
@@ -26,28 +26,12 @@ export interface ItemAgendamentoProps {
   onExcluirSerie: (id: string) => void;
 }
 
-function IconeRepeticao() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path
-        d="M3 7V6a3 3 0 0 1 3-3h6.5M10.5 1l2 2-2 2M13 9v1a3 3 0 0 1-3 3H3.5M5.5 15l-2-2 2-2"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-/** Item da lista de agendamentos: só apresentação. Quem decide o que fazer é a página (via callbacks). */
 export default function ItemAgendamento({
   agendamento,
   cliente,
   servico,
-  editando = false,
-  exibirStatus = true,
+  conflito,
+  onReabrir,
   onConcluir,
   onEditar,
   onCancelar,
@@ -63,54 +47,97 @@ export default function ItemAgendamento({
   const pendente = status === "pendente";
   const cancelado = status === "cancelado";
   const contexto = `${nomeCliente}, ${hora}`;
-  const executarOpcao = (event: MouseEvent<HTMLButtonElement>, acao: () => void) => {
-    event.currentTarget.closest("details")?.removeAttribute("open");
-    acao();
-  };
-
+  const fim = horaFinalEstimada(dataHora, duracaoEfetivaMinutos(servico ?? {}));
+  const valor = servico ? formatarMoeda(servico.preco) : "—";
   return (
-    <Cartao $status={status} $editando={editando} {...ANIMACAO_ITEM}>
-      <Topo>
-        <Hora dateTime={dataHora} $apagado={cancelado}>{hora}</Hora>
-        <Dados>
-          <NomeCliente $apagado={cancelado}>{nomeCliente}</NomeCliente>
-          <Detalhe>{[nomeServico, formatarDuracao(servico?.duracaoMinutos)].filter(Boolean).join(", ")}</Detalhe>
-        </Dados>
-        {servico && <Valor $apagado={cancelado}>{formatarMoeda(servico.preco)}</Valor>}
-      </Topo>
-
-      <Rodape>
-        <Sinais>
-          {exibirStatus && <Selo status={status} />}
-          {recorrente && frequencia && (
-            <Fixo>
-              <IconeRepeticao />
-              <VisualmenteOculto>Horário fixo: </VisualmenteOculto>
-              {ROTULOS_FREQUENCIA[frequencia]}
-            </Fixo>
-          )}
-        </Sinais>
-
-        <Acoes>
-          {pendente && <AcaoPrincipal>
-            <Botao aria-label={`Concluir agendamento de ${contexto}`} onClick={() => onConcluir(id)}>Concluir</Botao>
-          </AcaoPrincipal>}
-          <MenuOpcoes>
-            <ResumoMenu aria-label={`Mais opções para ${contexto}`}>Mais opções</ResumoMenu>
-            <ConteudoMenu>
-              {pendente && <>
-                <AcaoMenu type="button" disabled={editando} onClick={event => executarOpcao(event, () => onEditar(id))}>
-                  {editando ? "Editando" : "Editar"}
-                </AcaoMenu>
-                <AcaoMenu type="button" onClick={event => executarOpcao(event, () => onCancelar(id))}>Cancelar</AcaoMenu>
-                {serieId && <AcaoMenu type="button" onClick={event => executarOpcao(event, () => onCancelarSerie(id))}>Cancelar daqui em diante</AcaoMenu>}
-              </>}
-              <AcaoMenu type="button" $perigo onClick={event => executarOpcao(event, () => onExcluir(id))}>Excluir</AcaoMenu>
-              {serieId && <AcaoMenu type="button" $perigo onClick={event => executarOpcao(event, () => onExcluirSerie(id))}>Excluir esta e as próximas</AcaoMenu>}
-            </ConteudoMenu>
-          </MenuOpcoes>
-        </Acoes>
-      </Rodape>
-    </Cartao>
+    <Atendimento
+      data-pendente={pendente}
+      data-cancelado={cancelado}
+      className={valor.length > 12 ? "grande" : undefined}
+    >
+      <time dateTime={dataHora}>
+        {hora}
+        <span>–{fim}</span>
+      </time>
+      <Detalhe>
+        <strong title={nomeCliente}>{nomeCliente}</strong>
+        <small title={nomeServico}>{nomeServico}</small>
+      </Detalhe>
+      <div className="sinais">
+        {conflito && (
+          <span
+            className="conflito"
+            aria-label="Conflito de horário"
+            title="Conflito de horário"
+          >
+            ⚠<span> Conflito</span>
+          </span>
+        )}
+        {recorrente && <Etiqueta>↻ {frequencia ?? "Fixo"}</Etiqueta>}
+        <Selo status={status} />
+      </div>
+      <Preco className="valor">{valor}</Preco>
+      <div className="acoes">
+        {pendente && (
+          <button
+            className="concluir"
+            aria-label={"Concluir agendamento de " + contexto}
+            title="Concluir"
+            onClick={() => onConcluir(id)}
+          >
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.3"
+              aria-hidden
+            >
+              <path d="m4 12 5 5L20 6" />
+            </svg>
+            <span>Concluir</span>
+          </button>
+        )}
+        <Menu
+          titulo={contexto}
+          detalhe={[
+            formatarDataBR(dataHora),
+            nomeServico,
+            valor,
+            cliente?.telefone,
+            conflito ? "Horário sobreposto a outra pendência" : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          acoes={[
+            ...(pendente
+              ? [
+                  { texto: "Editar", acao: () => onEditar(id) },
+                  { texto: "Cancelar agendamento", acao: () => onCancelar(id) },
+                ]
+              : [{ texto: "Reabrir", acao: () => onReabrir(id) }]),
+            ...(pendente && serieId
+              ? [
+                  {
+                    texto: "Cancelar daqui em diante",
+                    acao: () => onCancelarSerie(id),
+                  },
+                ]
+              : []),
+            { texto: "Excluir", acao: () => onExcluir(id), perigo: true },
+            ...(serieId
+              ? [
+                  {
+                    texto: "Excluir esta e as próximas",
+                    acao: () => onExcluirSerie(id),
+                    perigo: true,
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </div>
+    </Atendimento>
   );
 }
